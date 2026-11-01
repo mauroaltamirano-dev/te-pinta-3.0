@@ -1,6 +1,6 @@
 import { StationRequestError, stationRequest } from './api';
 import { printHtml } from './print-frame';
-import { pendingAcks, savePendingAcks } from './storage';
+import { paperWidth, pendingAcks, savePendingAcks } from './storage';
 import { jobHtml } from './templates';
 import type { PrintJob } from './types';
 
@@ -60,7 +60,8 @@ export async function printClaimedJobs(
 
     for (const job of jobs) {
         try {
-            await printHtml(jobHtml(job, restaurant));
+            const paper = paperWidth();
+            await printHtml(jobHtml(job, restaurant, paper), paper);
         } catch {
             const released = await stationRequest(
                 `/admin/print-jobs/${job.id}/release`,

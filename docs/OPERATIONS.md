@@ -156,11 +156,11 @@ Kitchen tickets and bills are stored server-side in `print_jobs` (module `Printi
 - Only the PC whose "Activar esta PC como estación" is on prints (remembered in that browser's `localStorage`); any other device that opens the page only watches the queue. It polls every 3 seconds, prints each claimed job through a hidden iframe and acknowledges it; an acknowledgement that cannot reach the server is kept in `localStorage` and retried before the next claim.
 - On the active PC every admin page prints, not only the station page: the admin layout runs the same loop (`features/printing/use-background-printing.ts`) for users with `orders.manage`, so the cashier can work on Mesas or Mostrador in the same window. Only a tab on screen claims jobs (Chrome holds `print()` in a background tab until it is shown); a hidden tab leaves them to a visible one, and the server hands each job to one claim. Outside the station page a failed print shows a toast; connection and session alerts stay on the station page.
 - Red alerts, always on screen, with the pending counter (also in the window title as `(N) Estación de impresión`): the session closed (401/419, with a link to log in again), no connection to the server, the station is off while jobs wait, pending jobs older than 30 seconds, jobs claimed more than 30 seconds ago and never confirmed, and a job that failed to print (it goes back to the queue). Unconfirmed jobs are listed with "Salió" (confirm) and "No salió" (back to the queue); the last 30 jobs can be reprinted.
-- Kitchen tickets carry table or order type, order number, round, time, waiter, "agregado por", customer and schedule for orders, notes and big quantities, never prices. Bills carry units per product (with the pack price, for example "1 docena × $ 18.000"), subtotal, discount, rounding, total and "Documento no válido como factura". Both are 80 mm HTML (`@page` 80 mm wide, zero margins).
+- Kitchen tickets carry table or order type, order number, round, time, waiter, "agregado por", customer and schedule for orders, notes and big quantities, never prices. Bills carry units per product (with the pack price, for example "1 docena × $ 18.000"), subtotal, discount, rounding, total and "Documento no válido como factura". Both are HTML sized to the station's paper: "Papel 58 mm" or "Papel 80 mm" on the station page, remembered per PC in `localStorage` (default 80 mm). 80 mm prints 72 mm wide, 58 mm prints 48 mm wide with smaller type; `@page` matches the roll, zero margins.
 
 #### Shop PC setup (Windows)
 
-1. Install the Waggs 80 mm USB driver. In *Printing preferences* choose the 80 mm roll paper and turn on the automatic cut after each document. In Windows *Printers & scanners*, turn off "Let Windows manage my default printer" and set the Waggs as the default printer.
+1. Install the printer's USB driver (current printer: Nexuspos Z-NX 58 U, 58 mm roll; the Waggs 80 mm is the planned second one). In *Printing preferences* choose the roll width of that printer and, if it has a cutter, turn on the automatic cut after each document; without a cutter the ticket is torn by hand. In Windows *Printers & scanners*, turn off "Let Windows manage my default printer" and set the Waggs as the default printer.
 2. Install Tailscale on the PC and sign in to the shop tailnet (see "Device access" below).
 3. Create a desktop shortcut with this target (Chrome; for Edge use `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`):
 
@@ -169,7 +169,7 @@ Kitchen tickets and bills are stored server-side in `print_jobs` (module `Printi
    ```
 
    `--kiosk-printing` sends `print()` straight to the default printer without a dialog. Chrome ignores flags when a window with the same profile is already open, so the shortcut uses its own profile (`--user-data-dir`). `--app` opens the station in its own window. Copy the shortcut to `shell:startup` so it opens when Windows starts.
-4. Open the shortcut, log in with "Recordarme", press "Activar esta PC como estación" and then "Imprimir prueba": the ticket must come out complete and cut. If a URL or date is printed at the top or bottom, open the page once without `--kiosk-printing`, print the test with "Headers and footers" unchecked, close every window of that profile and reopen the shortcut.
+4. Open the shortcut, log in with "Recordarme", choose the paper width ("Papel 58 mm" or "Papel 80 mm"), press "Activar esta PC como estación" and then "Imprimir prueba": the ticket must come out complete, with nothing clipped at the sides, and cut when the printer has a cutter. If a URL or date is printed at the top or bottom, open the page once without `--kiosk-printing`, print the test with "Headers and footers" unchecked, close every window of that profile and reopen the shortcut.
 5. Do all the cashier work in this same window (any admin page prints) and keep it on screen, never minimized: a hidden tab does not print, and with no admin page on screen the tickets wait (the station page warns when it was hidden). A normal Chrome window without `--kiosk-printing` must not be activated as station: it would open the print dialog. Turn off sleep in Windows power settings. Polling keeps the session alive; after a restart "Recordarme" logs it in again.
 
 #### Before opening (owner checklist)
@@ -182,7 +182,7 @@ Kitchen tickets and bills are stored server-side in `print_jobs` (module `Printi
 
 #### Real printer acceptance test
 
-Run on the shop PC with the Waggs printer, the station active, one waiter phone and the cashier on the PC. Every check passes only if each document prints once, complete, 80 mm wide, and cut.
+Run on the shop PC with the station's printer, the station active with its paper width chosen, one waiter phone and the cashier on the PC. Every check passes only if each document prints once, complete, as wide as the roll, and cut (or torn by hand on a printer without cutter).
 
 | # | Action | Expected |
 | --- | --- | --- |

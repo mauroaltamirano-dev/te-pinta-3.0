@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { AdminPageShell } from '@/components/shared/admin-page-shell';
 import { Button } from '@/components/ui/button';
+import { PAPER_WIDTHS } from '@/features/printing/storage';
 import type { PrintJob } from '@/features/printing/types';
 import { usePrintStation } from '@/features/printing/use-print-station';
 
@@ -147,6 +148,28 @@ export default function PrintStation({ restaurant }: { restaurant: string }) {
                                     ? `Conectada · ${station.lastContactAt.toLocaleTimeString('es-AR')}`
                                     : 'Sin contacto con el servidor'}
                             </p>
+                            <div
+                                role="group"
+                                aria-label="Ancho del papel de esta impresora"
+                                className="mt-4 flex gap-2"
+                            >
+                                {PAPER_WIDTHS.map((width) => (
+                                    <Button
+                                        key={width}
+                                        type="button"
+                                        className="h-11 flex-1"
+                                        variant={
+                                            station.paper === width
+                                                ? 'default'
+                                                : 'outline'
+                                        }
+                                        aria-pressed={station.paper === width}
+                                        onClick={() => station.setPaper(width)}
+                                    >
+                                        Papel {width} mm
+                                    </Button>
+                                ))}
+                            </div>
                         </div>
                     </div>
 
