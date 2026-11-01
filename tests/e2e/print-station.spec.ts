@@ -118,6 +118,7 @@ test('la estación imprime cada comanda una vez, sin precios, y reimprime a pedi
     expect(ticket).toContain('Bebida individual');
     expect(ticket).toContain('Nota: Sin hielo');
     expect(ticket).not.toContain('$');
+    expect(ticket).toContain('size: 80mm auto');
     await expect(page.getByRole('alert')).toHaveCount(0);
 
     // A reload keeps the station active and never prints the same job again.
@@ -317,4 +318,38 @@ test('una pestaña oculta no toma trabajos de la cola', async ({ page }) => {
     await page.waitForTimeout(5000);
     await expect(page.getByTestId('pending-count')).toHaveText('1');
     expect(await printed()).toHaveLength(0);
+});
+
+test('la estación imprime en papel de 58 mm cuando se elige y lo recuerda', async ({
+    page,
+}) => {
+    createCounterOrder();
+    const printed = await capturePrints(page);
+    await logIn(page);
+    await page.goto('/admin/print-station');
+
+    const narrow = page.getByRole('button', { name: 'Papel 58 mm' });
+    await expect(
+        page.getByRole('button', { name: 'Papel 80 mm' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await narrow.click();
+    await expect(narrow).toHaveAttribute('aria-pressed', 'true');
+
+    await page
+        .getByRole('button', { name: 'Activar esta PC como estación' })
+        .click();
+    await expect.poll(async () => (await printed()).length).toBe(1);
+    const [ticket] = await printed();
+    expect(ticket).toContain('size: 58mm auto');
+    expect(ticket).toContain('width: 48mm');
+    expect(ticket).toContain('Bebida individual');
+
+    await page.getByRole('button', { name: 'Imprimir prueba' }).click();
+    await expect.poll(async () => (await printed()).length).toBe(2);
+    expect((await printed())[1]).toContain('Papel de 58 mm');
+
+    await page.reload();
+    await expect(
+        page.getByRole('button', { name: 'Papel 58 mm' }),
+    ).toHaveAttribute('aria-pressed', 'true');
 });

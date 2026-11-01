@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StationRequestError, stationRequest } from './api';
 import { printHtml } from './print-frame';
 import { canClaimJobs, flushAcks, printClaimedJobs } from './printer';
-import { isStationActive, setStationActive } from './storage';
+import {
+    isStationActive,
+    paperWidth,
+    setPaperWidth,
+    setStationActive,
+} from './storage';
+import type { PaperWidth } from './storage';
 import { testTicketHtml } from './templates';
 import type { PrintJob, QueueStatus } from './types';
 
@@ -29,6 +35,7 @@ type Envelope<T> = { data: T };
  */
 export function usePrintStation(restaurant: string) {
     const [active, setActiveState] = useState(isStationActive);
+    const [paper, setPaperState] = useState<PaperWidth>(paperWidth);
     const [status, setStatus] = useState<QueueStatus | null>(null);
     const [recent, setRecent] = useState<PrintJob[]>([]);
     const [unconfirmed, setUnconfirmed] = useState<PrintJob[]>([]);
@@ -201,9 +208,16 @@ export function usePrintStation(restaurant: string) {
         });
     }
 
+    const setPaper = useCallback((width: PaperWidth) => {
+        setPaperState(width);
+        setPaperWidth(width);
+    }, []);
+
     return {
         active,
         setActive,
+        paper,
+        setPaper,
         status,
         recent,
         unconfirmed,
@@ -216,6 +230,6 @@ export function usePrintStation(restaurant: string) {
             settle(`/admin/print-jobs/${id}/printed`),
         release: (id: number) => settle(`/admin/print-jobs/${id}/release`),
         reprint: (id: number) => settle(`/admin/print-jobs/${id}/reprint`),
-        printTest: () => printHtml(testTicketHtml(new Date())),
+        printTest: () => printHtml(testTicketHtml(new Date(), paper), paper),
     };
 }

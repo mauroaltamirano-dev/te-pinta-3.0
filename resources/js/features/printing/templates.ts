@@ -1,4 +1,5 @@
 import { formatMoney } from '@/lib/format';
+import type { PaperWidth } from './storage';
 import type { BillPayload, KitchenTicketPayload, PrintJob } from './types';
 
 function escape(value: string | number | null | undefined): string {
@@ -16,35 +17,74 @@ function shortDate(date: string): string {
     return `${day}/${month}`;
 }
 
-/* 80 mm paper, about 72 mm printable. Black only, no images: thermal printers print text best. */
-const styles = `
-@page { size: 80mm auto; margin: 0; }
+/**
+ * Thermal rolls: 80 mm prints about 72 mm and 58 mm about 48 mm, so the narrow roll gets smaller
+ * type. Black only, no images: thermal printers print text best.
+ */
+const LAYOUTS: Record<PaperWidth, Record<string, string>> = {
+    80: {
+        printable: '72mm',
+        base: '12pt',
+        h1: '22pt',
+        meta: '11pt',
+        banner: '15pt',
+        qtyWidth: '14mm',
+        qty: '20pt',
+        item: '16pt',
+        note: '13pt',
+        bill: '11pt',
+        small: '10pt',
+        total: '16pt',
+    },
+    58: {
+        printable: '48mm',
+        base: '10pt',
+        h1: '16pt',
+        meta: '9pt',
+        banner: '12pt',
+        qtyWidth: '10mm',
+        qty: '15pt',
+        item: '12pt',
+        note: '11pt',
+        bill: '9pt',
+        small: '8pt',
+        total: '13pt',
+    },
+};
+
+function styles(paper: PaperWidth): string {
+    const size = LAYOUTS[paper];
+
+    return `
+@page { size: ${paper}mm auto; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; color: #000; }
-body { width: 72mm; padding: 2mm 1mm 6mm; font-family: Arial, Helvetica, sans-serif; font-size: 12pt; line-height: 1.25; }
-h1 { margin: 0 0 1mm; font-size: 22pt; text-align: center; text-transform: uppercase; }
-.meta { text-align: center; font-size: 11pt; }
-.banner { margin: 2mm 0; padding: 1mm; border: 2px solid #000; text-align: center; font-size: 15pt; font-weight: 700; }
+body { width: ${size.printable}; padding: 2mm 1mm 6mm; font-family: Arial, Helvetica, sans-serif; font-size: ${size.base}; line-height: 1.25; overflow-wrap: anywhere; }
+h1 { margin: 0 0 1mm; font-size: ${size.h1}; text-align: center; text-transform: uppercase; }
+.meta { text-align: center; font-size: ${size.meta}; }
+.banner { margin: 2mm 0; padding: 1mm; border: 2px solid #000; text-align: center; font-size: ${size.banner}; font-weight: 700; }
 .rule { border-top: 2px dashed #000; margin: 2mm 0; }
 table { width: 100%; border-collapse: collapse; }
 td { vertical-align: top; padding: 1mm 0; }
-.qty { width: 14mm; font-size: 20pt; font-weight: 700; }
-.item { font-size: 16pt; font-weight: 700; }
-.note { font-size: 13pt; font-weight: 700; }
-.bill td { font-size: 11pt; }
-.price { font-size: 10pt; }
+.qty { width: ${size.qtyWidth}; font-size: ${size.qty}; font-weight: 700; }
+.item { font-size: ${size.item}; font-weight: 700; }
+.note { font-size: ${size.note}; font-weight: 700; }
+.bill td { font-size: ${size.bill}; }
+.price { font-size: ${size.small}; }
 .right { text-align: right; white-space: nowrap; }
-.total td { font-size: 16pt; font-weight: 700; }
-.legend { margin-top: 3mm; text-align: center; font-size: 10pt; }
+.total td { font-size: ${size.total}; font-weight: 700; }
+.legend { margin-top: 3mm; text-align: center; font-size: ${size.small}; }
 `;
+}
 
-function document(title: string, body: string): string {
-    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escape(title)}</title><style>${styles}</style></head><body>${body}</body></html>`;
+function document(title: string, body: string, paper: PaperWidth): string {
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escape(title)}</title><style>${styles(paper)}</style></head><body>${body}</body></html>`;
 }
 
 export function kitchenTicketHtml(
     ticket: KitchenTicketPayload,
     reprint: boolean,
+    paper: PaperWidth,
 ): string {
     const meta = [
         `${shortDate(ticket.date)} ${ticket.time}`,
@@ -76,6 +116,7 @@ ${reprint ? '<div class="banner">REIMPRESIÓN</div>' : ''}
             .join('')}</table>
 <div class="rule"></div>
 ${ticket.note ? `<div class="note">Nota: ${escape(ticket.note)}</div>` : ''}`,
+        paper,
     );
 }
 
@@ -83,6 +124,7 @@ export function billHtml(
     bill: BillPayload,
     reprint: boolean,
     restaurant: string,
+    paper: PaperWidth,
 ): string {
     const rows = bill.lines
         .map(
@@ -110,20 +152,26 @@ ${extra.map(([label, value]) => `<tr><td>${escape(label)}</td><td class="right">
 </table>
 <table class="total"><tr><td>TOTAL</td><td class="right">${escape(formatMoney(bill.total))}</td></tr></table>
 <div class="legend">${escape(bill.legend)}</div>`,
+        paper,
     );
 }
 
-export function jobHtml(job: PrintJob, restaurant: string): string {
+export function jobHtml(
+    job: PrintJob,
+    restaurant: string,
+    paper: PaperWidth,
+): string {
     return job.kind === 'bill'
-        ? billHtml(job.payload, job.reprint, restaurant)
-        : kitchenTicketHtml(job.payload, job.reprint);
+        ? billHtml(job.payload, job.reprint, restaurant, paper)
+        : kitchenTicketHtml(job.payload, job.reprint, paper);
 }
 
-export function testTicketHtml(now: Date): string {
+export function testTicketHtml(now: Date, paper: PaperWidth): string {
     return document(
         'Prueba',
-        `<h1>Prueba</h1><div class="meta">${escape(now.toLocaleString('es-AR'))}</div><div class="rule"></div>
+        `<h1>Prueba</h1><div class="meta">${escape(now.toLocaleString('es-AR'))}</div><div class="meta">Papel de ${paper} mm</div><div class="rule"></div>
 <table><tr><td class="qty">12</td><td class="item">Empanadas de prueba</td></tr></table><div class="rule"></div>
-<div class="note">Si ves este texto completo y el papel se cortó, la impresora está lista.</div>`,
+<div class="note">Si ves este texto completo, sin cortes a los costados, la impresora está lista.</div>`,
+        paper,
     );
 }

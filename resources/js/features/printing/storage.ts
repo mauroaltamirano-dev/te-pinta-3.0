@@ -1,12 +1,18 @@
 /**
- * Per-device station state in localStorage: whether this PC is the station and which
- * acknowledgements still have to reach the server. Storage can be unavailable (private
+ * Per-device station state in localStorage: whether this PC is the station, the paper width of
+ * its printer and which acknowledgements still have to reach the server. Storage can be unavailable (private
  * window, blocked site data); the station then works without remembering anything.
  */
 const ACTIVE_KEY = 'print-station.active';
 const ACKS_KEY = 'print-station.pending-acks';
+const PAPER_KEY = 'print-station.paper-width';
 
 export type PendingAck = { id: number; token: string };
+
+/** Roll width in millimetres; the paper belongs to the printer plugged into this PC. */
+export type PaperWidth = 58 | 80;
+
+export const PAPER_WIDTHS: PaperWidth[] = [58, 80];
 
 function read(key: string): string | null {
     try {
@@ -34,6 +40,15 @@ export function isStationActive(): boolean {
 
 export function setStationActive(active: boolean): void {
     write(ACTIVE_KEY, active ? '1' : null);
+}
+
+/** 80 mm unless this PC chose otherwise: it was the only width before the setting existed. */
+export function paperWidth(): PaperWidth {
+    return read(PAPER_KEY) === '58' ? 58 : 80;
+}
+
+export function setPaperWidth(width: PaperWidth): void {
+    write(PAPER_KEY, width === 80 ? null : String(width));
 }
 
 export function pendingAcks(): PendingAck[] {
