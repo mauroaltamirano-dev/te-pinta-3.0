@@ -372,7 +372,16 @@ test('el detalle de un pedido imprime su cuenta con total y cobro', async ({
         'echo App\\Modules\\Orders\\Models\\Order::query()->latest("id")->value("public_id");',
     );
     await page.goto(`/admin/orders/${order}`);
-    await page.getByRole('button', { name: 'Imprimir cuenta' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Imprimir cuenta' }),
+    ).toBeVisible();
+
+    // The receipt opened from the orders list prints too.
+    await page.goto(`/admin/orders?order=${order}`);
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Imprimir cuenta' })
+        .click();
     await expect(page.getByText('Cuenta enviada a la impresora')).toBeVisible();
 
     await expect

@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { CopyOrderDetailButton } from '@/features/orders/components/copy-order-detail-button';
 import { OrderEditButton } from '@/features/orders/components/order-edit-button';
+import { PrintOrderBillButton } from '@/features/orders/components/print-order-bill-button';
 import {
     formatDeliveryPeriod,
     formatOrderCustomer,
@@ -183,6 +184,10 @@ export function OrderTicketDialog({
                                 closed={closed}
                                 compactLabel
                                 className="h-11 border-admin-accent bg-admin-accent text-admin-on-accent hover:bg-admin-accent-hover hover:text-admin-on-accent"
+                            />
+                            <PrintOrderBillButton
+                                order={order}
+                                className="col-span-2 h-11 border-ticket-rule bg-ticket-paper text-ticket-ink hover:bg-ticket-rule/35 hover:text-ticket-ink"
                             />
                         </footer>
                     </>
