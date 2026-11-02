@@ -39,10 +39,20 @@ export type BillPayload = {
     order: string;
     date: string;
     time: string;
-    waiter: string;
+    /** Null on order bills (delivery, pickup, counter): they have no waiter. */
+    waiter: string | null;
+    /** Order bills only; jobs stored before them lack these fields. */
+    customer?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    schedule?: string | null;
+    delivery_date?: string | null;
+    note?: string | null;
+    payment?: string;
     lines: BillLine[];
     subtotal: number;
     discount: number;
+    shipping?: number;
     rounding: number;
     total: number;
     legend: string;

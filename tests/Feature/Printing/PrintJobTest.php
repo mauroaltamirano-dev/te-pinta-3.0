@@ -13,11 +13,14 @@ use App\Modules\Orders\Enums\DeliveryPeriod;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\OrderCondition;
 use App\Modules\Orders\Enums\OrderSource;
+use App\Modules\Orders\Enums\OrderStatus;
+use App\Modules\Orders\Enums\PaymentMethod;
 use App\Modules\Orders\Enums\PaymentStatus;
 use App\Modules\Orders\Enums\TableRoundKind;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderSetting;
 use App\Modules\Orders\Models\TableRound;
+use App\Modules\Orders\Support\OrderDocuments;
 use App\Modules\Printing\Models\PrintJob;
 use App\Modules\Products\Enums\PriceTier;
 use App\Modules\Products\Models\Category;
@@ -121,6 +124,77 @@ final class PrintJobTest extends TestCase
         $ticket = PrintJob::query()->where('order_id', $counter->id)->sole();
         $this->assertSame('Mostrador', $ticket->payload['title']);
         $this->assertNull($ticket->payload['customer']);
+    }
+
+    public function test_an_order_bill_prints_on_demand_with_prices_shipping_contact_and_payment(): void
+    {
+        $customer = Customer::query()->create(['name' => 'Ana', 'phone' => '+54 9 11 0000-0000', 'phone_normalized' => '5491100000000']);
+        $this->actingAs($this->cashier)->post(route('admin.orders.store'), [
+            'items' => [['product_id' => $this->salteña->id, 'quantity' => 12], ['product_id' => $this->coke->id, 'quantity' => 2]],
+            'addons' => [], 'condition' => 'cooked', 'delivery_type' => 'delivery', 'delivery_period' => 'night',
+            'delivery_date' => now()->toDateString(), 'delivery_time' => '21:30', 'delivery_address' => 'Belgrano 123',
+            'notes' => 'Tocar timbre', 'customer_id' => $customer->id, 'payment_status' => 'unpaid',
+        ])->assertSessionHasNoErrors();
+        $order = Order::query()->latest('id')->firstOrFail();
+        $this->assertSame(0, PrintJob::query()->where('kind', 'bill')->count());
+
+        $this->actingAs($this->cashier)->post(route('admin.orders.bill', $order))->assertRedirect();
+        $this->actingAs($this->cashier)->post(route('admin.orders.bill', $order))->assertRedirect();
+
+        $job = PrintJob::query()->where('kind', 'bill')->sole();
+        $this->assertSame("order:{$order->id}:bill:v{$order->edit_version}", $job->dedupe_key);
+        $this->assertSame('pending', $job->status);
+        $payload = $job->payload;
+        $this->assertSame('Delivery', $payload['title']);
+        $this->assertSame($order->public_id, $payload['order']);
+        $this->assertNull($payload['waiter']);
+        $this->assertSame('Ana', $payload['customer']);
+        $this->assertSame($order->customer_phone_snapshot, $payload['phone']);
+        $this->assertSame('Belgrano 123', $payload['address']);
+        $this->assertSame('Noche 21:30', $payload['schedule']);
+        $this->assertSame('Tocar timbre', $payload['note']);
+        $this->assertSame('A COBRAR', $payload['payment']);
+        // JSONB stores object keys in its own order, so compare each line by key.
+        $this->assertEquals([
+            ['name' => 'Salteña', 'detail' => '1 docena', 'quantity' => 12, 'unit_price' => 18000, 'total' => 18000],
+            ['name' => 'Coca-Cola', 'detail' => null, 'quantity' => 2, 'unit_price' => 2500, 'total' => 5000],
+        ], $payload['lines']);
+        $this->assertSame(23000, $payload['subtotal']);
+        $this->assertSame($order->shipping_fee_snapshot, $payload['shipping']);
+        $this->assertSame($order->total, $payload['total']);
+        $this->assertSame($order->total, $payload['subtotal'] - $payload['discount'] + $payload['shipping'] + $payload['rounding']);
+        $this->assertSame(OrderDocuments::BILL_LEGEND, $payload['legend']);
+    }
+
+    public function test_a_paid_counter_order_bill_names_the_payment_method_and_has_no_contact(): void
+    {
+        $order = app(CreateOrder::class)->execute($this->counterData(), OrderSource::Pos, $this->cashier->id);
+        $order->forceFill(['payment_status' => PaymentStatus::Paid, 'payment_method' => PaymentMethod::Cash])->save();
+
+        $this->actingAs($this->cashier)->post(route('admin.orders.bill', $order))->assertRedirect();
+
+        $payload = PrintJob::query()->where('kind', 'bill')->sole()->payload;
+        $this->assertSame('Mostrador', $payload['title']);
+        $this->assertSame('Pagado · Efectivo', $payload['payment']);
+        $this->assertNull($payload['customer']);
+        $this->assertNull($payload['phone']);
+        $this->assertNull($payload['address']);
+        $this->assertSame(0, $payload['shipping']);
+    }
+
+    public function test_table_and_cancelled_orders_and_members_without_order_management_get_no_order_bill(): void
+    {
+        $tableOrder = $this->round([$this->coke->id => 1])->session->order;
+        $this->actingAs($this->cashier)->post(route('admin.orders.bill', $tableOrder))->assertSessionHasErrors('order');
+
+        $cancelled = app(CreateOrder::class)->execute($this->counterData(), OrderSource::Pos, $this->cashier->id);
+        $cancelled->forceFill(['status' => OrderStatus::Cancelled])->save();
+        $this->actingAs($this->cashier)->post(route('admin.orders.bill', $cancelled))->assertSessionHasErrors('order');
+
+        $kitchen = User::factory()->withRole(Role::Kitchen)->create();
+        $this->actingAs($kitchen)->post(route('admin.orders.bill', $cancelled))->assertForbidden();
+
+        $this->assertSame(0, PrintJob::query()->where('kind', 'bill')->count());
     }
 
     public function test_a_combined_dozen_prints_its_flavors_as_units_on_the_kitchen_ticket(): void

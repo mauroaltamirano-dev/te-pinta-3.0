@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/test';
 
-function tinker(code: string): void {
-    execFileSync('php', ['artisan', 'tinker', '--execute', code], {
+function tinker(code: string): string {
+    return execFileSync('php', ['artisan', 'tinker', '--execute', code], {
         env: {
             ...process.env,
             APP_ENV: 'testing',
@@ -12,7 +12,9 @@ function tinker(code: string): void {
             DB_URL: '',
         },
         stdio: 'pipe',
-    });
+    })
+        .toString()
+        .trim();
 }
 
 function createCounterOrder(): void {
@@ -352,4 +354,33 @@ test('la estación imprime en papel de 58 mm cuando se elige y lo recuerda', asy
     await expect(
         page.getByRole('button', { name: 'Papel 58 mm' }),
     ).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('el detalle de un pedido imprime su cuenta con total y cobro', async ({
+    page,
+}) => {
+    createCounterOrder();
+    const printed = await capturePrints(page);
+    await logIn(page);
+    await page.goto('/admin/print-station');
+    await page
+        .getByRole('button', { name: 'Activar esta PC como estación' })
+        .click();
+    await expect.poll(async () => (await printed()).length).toBe(1);
+
+    const order = tinker(
+        'echo App\\Modules\\Orders\\Models\\Order::query()->latest("id")->value("public_id");',
+    );
+    await page.goto(`/admin/orders/${order}`);
+    await page.getByRole('button', { name: 'Imprimir cuenta' }).click();
+    await expect(page.getByText('Cuenta enviada a la impresora')).toBeVisible();
+
+    await expect
+        .poll(async () => (await printed()).length, { timeout: 15_000 })
+        .toBe(1);
+    const [bill] = await printed();
+    expect(bill).toContain('Mostrador');
+    expect(bill).toContain('TOTAL');
+    expect(bill).toContain('A COBRAR');
+    expect(bill).toContain('Nota: Sin hielo');
 });

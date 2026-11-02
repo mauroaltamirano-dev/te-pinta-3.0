@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Orders\Http\Controllers\EnableClosedOrderEditController;
+use App\Modules\Orders\Http\Controllers\OrderBillController;
 use App\Modules\Orders\Http\Controllers\OrderManagementController;
 use App\Modules\Orders\Http\Controllers\OrderPaymentStatusController;
 use App\Modules\Orders\Http\Controllers\OrderPricingController;
@@ -24,6 +25,7 @@ Route::post('/orders/{order}/enable-edit', EnableClosedOrderEditController::clas
 Route::put('/orders/{order}', [OrderManagementController::class, 'update'])->middleware('can:orders.manage')->name('orders.update');
 Route::get('/orders/{order}', [OrderManagementController::class, 'show'])->middleware('can:orders.view')->name('orders.show');
 Route::patch('/orders/{order}/status', OrderStatusController::class)->middleware('can:orders.manage')->name('orders.status.update');
+Route::post('/orders/{order}/bill', OrderBillController::class)->middleware('can:orders.manage')->name('orders.bill');
 Route::patch('/orders/{order}/payment-status', OrderPaymentStatusController::class)->middleware('can:orders.manage')->name('orders.payment-status.update');
 Route::delete('/orders/{order}', [OrderManagementController::class, 'destroy'])->middleware('can:orders.manage')->name('orders.destroy');
 Route::get('/tables', [TableServiceController::class, 'index'])->middleware('can:orders.manage')->name('tables.index');

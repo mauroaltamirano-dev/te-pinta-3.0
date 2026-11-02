@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/select';
 import { CopyOrderDetailButton } from '@/features/orders/components/copy-order-detail-button';
 import { OrderEditButton } from '@/features/orders/components/order-edit-button';
+import { PrintOrderBillButton } from '@/features/orders/components/print-order-bill-button';
 import {
     formatDeliveryPeriod,
     formatOrderCustomer,
@@ -137,6 +138,10 @@ export function OrderDetailContent({
                 <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap">
                     <CopyOrderDetailButton
                         summary={summary}
+                        className="w-full sm:w-auto"
+                    />
+                    <PrintOrderBillButton
+                        order={order}
                         className="w-full sm:w-auto"
                     />
                     {showFullDetailLink && (
