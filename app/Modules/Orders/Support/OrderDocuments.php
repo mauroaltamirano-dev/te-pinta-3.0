@@ -5,6 +5,7 @@ namespace App\Modules\Orders\Support;
 use App\Modules\Identity\Models\User;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\OrderCondition;
+use App\Modules\Orders\Enums\PaymentStatus;
 use App\Modules\Orders\Enums\PricingMode;
 use App\Modules\Orders\Enums\TableRoundKind;
 use App\Modules\Orders\Events\PrintableDocumentIssued;
@@ -20,6 +21,8 @@ final readonly class OrderDocuments
     public const BILL_LEGEND = 'Documento no válido como factura';
 
     private const PERIODS = ['midday' => 'Mediodía', 'afternoon' => 'Tarde', 'night' => 'Noche'];
+
+    private const PAYMENT_METHODS = ['cash' => 'Efectivo', 'bank_transfer' => 'Transferencia', 'debit_card' => 'Débito'];
 
     public function __construct(private OrderBusinessDate $businessDate, private ServiceTables $tables) {}
 
@@ -62,15 +65,9 @@ final readonly class OrderDocuments
             }
         }
         $addons = $order->toppings()->orderBy('id')->get()->map(fn ($topping): array => ['name' => $topping->name, 'quantity' => $topping->quantity]);
-        $period = $order->delivery_period === null ? null : self::PERIODS[$order->delivery_period->value];
-        $schedule = $period === null ? null : trim($period.' '.substr((string) $order->delivery_time, 0, 5));
 
         return new PrintableDocumentIssued('kitchen_ticket', "order:{$order->id}:kitchen", $order->id, [
-            'title' => match ($order->delivery_type) {
-                DeliveryType::Delivery => 'Delivery',
-                DeliveryType::Pickup => 'Retiro',
-                DeliveryType::DineIn => 'Mostrador',
-            },
+            'title' => $this->orderTitle($order),
             'order' => $order->public_id,
             'round' => null,
             'void' => false,
@@ -80,7 +77,7 @@ final readonly class OrderDocuments
             'added_by' => null,
             'customer' => $order->customer_name_snapshot,
             'condition' => $order->condition === OrderCondition::Raw ? 'Crudas (para cocinar en casa)' : null,
-            'schedule' => $schedule,
+            'schedule' => $this->schedule($order),
             'delivery_date' => $order->delivery_date?->toDateString(),
             'note' => $order->notes,
             'lines' => [...array_values($units), ...$addons->all()],
@@ -90,6 +87,58 @@ final readonly class OrderDocuments
     public function bill(TableSession $session, Order $order, User $actor): PrintableDocumentIssued
     {
         $now = $this->businessDate->today();
+
+        return new PrintableDocumentIssued('bill', $this->billKey($order), $order->id, [
+            'title' => $this->title($session),
+            'order' => $order->public_id,
+            'date' => $now->toDateString(),
+            'time' => $now->format('H:i'),
+            'waiter' => $session->waiter->name,
+            ...$this->billAmounts($order),
+            'legend' => self::BILL_LEGEND,
+        ], $actor->id);
+    }
+
+    /**
+     * The detailed bill of an order outside table service (delivery, pickup, counter), printed on demand.
+     * Besides prices it carries what the delivery person needs: contact, address, schedule and whether to charge.
+     */
+    public function orderBill(Order $order, User $actor): PrintableDocumentIssued
+    {
+        $now = $this->businessDate->today();
+        $delivery = $order->delivery_type === DeliveryType::Delivery;
+
+        return new PrintableDocumentIssued('bill', $this->billKey($order), $order->id, [
+            'title' => $this->orderTitle($order),
+            'order' => $order->public_id,
+            'date' => $now->toDateString(),
+            'time' => $now->format('H:i'),
+            'waiter' => null,
+            'customer' => $order->customer_name_snapshot,
+            'phone' => $delivery ? $order->customer_phone_snapshot : null,
+            'address' => $delivery ? $order->delivery_address_snapshot : null,
+            'schedule' => $this->schedule($order),
+            'delivery_date' => $order->delivery_date?->toDateString(),
+            'note' => $order->notes,
+            'payment' => match ($order->payment_status) {
+                PaymentStatus::Unpaid => 'A COBRAR',
+                PaymentStatus::Paid => trim('Pagado'.($order->payment_method === null ? '' : ' · '.self::PAYMENT_METHODS[$order->payment_method->value])),
+                PaymentStatus::NotRequired => 'No requiere pago',
+            },
+            ...$this->billAmounts($order),
+            'legend' => self::BILL_LEGEND,
+        ], $actor->id);
+    }
+
+    /** One bill per order version: printing again unchanged reuses the job; an edit yields a new bill. */
+    private function billKey(Order $order): string
+    {
+        return "order:{$order->id}:bill:v{$order->edit_version}";
+    }
+
+    /** @return array{lines: list<array<string, mixed>>, subtotal: int, discount: int, shipping: int, rounding: int, total: int} */
+    private function billAmounts(Order $order): array
+    {
         $lines = $order->items()->with('compositions')->orderBy('id')->get()->map(fn (OrderItem $item): array => [
             'name' => $item->product_name,
             // Customers count units; a dozen line is priced per dozen, so its detail names the packs.
@@ -103,20 +152,32 @@ final readonly class OrderDocuments
         ]);
         $subtotal = (int) $order->items_subtotal + (int) $order->toppings_subtotal;
         $discount = (int) $order->discount_amount;
+        $shipping = (int) $order->shipping_fee_snapshot;
 
-        return new PrintableDocumentIssued('bill', "order:{$order->id}:bill:v{$order->edit_version}", $order->id, [
-            'title' => $this->title($session),
-            'order' => $order->public_id,
-            'date' => $now->toDateString(),
-            'time' => $now->format('H:i'),
-            'waiter' => $session->waiter->name,
+        return [
             'lines' => [...$lines->all(), ...$addons->all()],
             'subtotal' => $subtotal,
             'discount' => $discount,
-            'rounding' => (int) $order->total - ($subtotal - $discount + (int) $order->shipping_fee_snapshot),
+            'shipping' => $shipping,
+            'rounding' => (int) $order->total - ($subtotal - $discount + $shipping),
             'total' => (int) $order->total,
-            'legend' => self::BILL_LEGEND,
-        ], $actor->id);
+        ];
+    }
+
+    private function orderTitle(Order $order): string
+    {
+        return match ($order->delivery_type) {
+            DeliveryType::Delivery => 'Delivery',
+            DeliveryType::Pickup => 'Retiro',
+            DeliveryType::DineIn => 'Mostrador',
+        };
+    }
+
+    private function schedule(Order $order): ?string
+    {
+        $period = $order->delivery_period === null ? null : self::PERIODS[$order->delivery_period->value];
+
+        return $period === null ? null : trim($period.' '.substr((string) $order->delivery_time, 0, 5));
     }
 
     private function packs(OrderItem $item): ?string

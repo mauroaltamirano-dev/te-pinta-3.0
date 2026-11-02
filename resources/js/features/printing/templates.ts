@@ -73,6 +73,7 @@ td { vertical-align: top; padding: 1mm 0; }
 .price { font-size: ${size.small}; }
 .right { text-align: right; white-space: nowrap; }
 .total td { font-size: ${size.total}; font-weight: 700; }
+.contact { font-size: ${size.bill}; font-weight: 700; }
 .legend { margin-top: 3mm; text-align: center; font-size: ${size.small}; }
 `;
 }
@@ -134,15 +135,25 @@ export function billHtml(
         .join('');
     const extra = [
         bill.discount > 0 ? ['Descuento', -bill.discount] : null,
+        bill.shipping ? ['Envío', bill.shipping] : null,
         bill.rounding !== 0 ? ['Redondeo', bill.rounding] : null,
     ].filter((row): row is [string, number] => row !== null);
+    const contact = [
+        bill.customer ? `Cliente: ${bill.customer}` : null,
+        bill.phone ? `Tel: ${bill.phone}` : null,
+        bill.address ? `Dirección: ${bill.address}` : null,
+        bill.schedule
+            ? `Entrega: ${bill.delivery_date ? `${shortDate(bill.delivery_date)} ` : ''}${bill.schedule}`
+            : null,
+    ].filter((line): line is string => line !== null);
 
     return document(
         `Cuenta ${bill.title}`,
         `<h1>${escape(restaurant)}</h1>
 <div class="meta">${escape(bill.title)} · ${escape(bill.order)}</div>
-<div class="meta">${escape(`${shortDate(bill.date)} ${bill.time}`)} · Mozo: ${escape(bill.waiter)}</div>
+<div class="meta">${escape(`${shortDate(bill.date)} ${bill.time}`)}${bill.waiter ? ` · Mozo: ${escape(bill.waiter)}` : ''}</div>
 ${reprint ? '<div class="banner">REIMPRESIÓN</div>' : ''}
+${contact.length ? `<div class="rule"></div>${contact.map((line) => `<div class="contact">${escape(line)}</div>`).join('')}` : ''}
 <div class="rule"></div>
 <table class="bill">${rows}</table>
 <div class="rule"></div>
@@ -151,6 +162,8 @@ ${reprint ? '<div class="banner">REIMPRESIÓN</div>' : ''}
 ${extra.map(([label, value]) => `<tr><td>${escape(label)}</td><td class="right">${escape(formatMoney(value))}</td></tr>`).join('')}
 </table>
 <table class="total"><tr><td>TOTAL</td><td class="right">${escape(formatMoney(bill.total))}</td></tr></table>
+${bill.payment ? `<div class="banner">${escape(bill.payment)}</div>` : ''}
+${bill.note ? `<div class="note">Nota: ${escape(bill.note)}</div>` : ''}
 <div class="legend">${escape(bill.legend)}</div>`,
         paper,
     );
