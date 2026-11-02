@@ -32,6 +32,10 @@ export type BillLine = {
     /** Price per pack when `detail` is set, otherwise per unit. */
     unit_price: number;
     total: number;
+    /** Packs or units ordered; jobs stored before it lack it. */
+    packs?: number;
+    /** Flavors of a combined dozen, printed one per line; empty otherwise. Missing on older jobs. */
+    parts?: { quantity: number; name: string }[];
 };
 
 export type BillPayload = {

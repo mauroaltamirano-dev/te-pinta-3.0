@@ -52,6 +52,22 @@ function billTwoRoundsOfSaltenas(): void {
     `);
 }
 
+/** Table M2: one round of 6 salteñas and 6 capreses (a combined dozen), then the bill. */
+function billCombinedDozen(): void {
+    tinker(String.raw`
+        $actor = App\Modules\Identity\Models\User::where('email', 'playwright-admin@example.test')->firstOrFail();
+        $products = App\Modules\Products\Models\Product::whereIn('slug', ['saltena', 'caprese'])->pluck('id', 'slug');
+        $table = App\Modules\Restaurant\Models\DiningArea::query()->create(['name' => 'Salón', 'width' => 1600, 'height' => 1000, 'is_active' => true])
+            ->tables()->create(['code' => 'M2', 'shape' => 'rectangle', 'position_x' => '0.1000', 'position_y' => '0.1000', 'width' => '0.1000', 'height' => '0.1000', 'rotation' => 0, 'is_active' => true]);
+        $round = app(App\Modules\Orders\Actions\ConfirmTableRound::class)->execute(
+            diningTableId: $table->id, expectedSessionId: null, kind: App\Modules\Orders\Enums\TableRoundKind::Order,
+            items: [['product_id' => $products['saltena'], 'quantity' => 6], ['product_id' => $products['caprese'], 'quantity' => 6]], addons: [], note: null,
+            roundKey: (string) Illuminate\Support\Str::uuid(), actor: $actor,
+        );
+        app(App\Modules\Orders\Actions\IssueTableBill::class)->execute($round->session()->firstOrFail(), $actor);
+    `);
+}
+
 /** Replaces print() in every frame: each call records the document the printer would get. */
 async function capturePrints(page: Page) {
     await page.addInitScript(() => {
@@ -131,7 +147,8 @@ test('la estación imprime cada comanda una vez, sin precios, y reimprime a pedi
 
     await page.getByRole('button', { name: 'Reimprimir' }).click();
     await expect.poll(async () => (await printed()).length).toBe(1);
-    expect((await printed())[0]).toContain('REIMPRESIÓN');
+    expect((await printed())[0]).toContain('Bebida individual');
+    expect((await printed())[0]).not.toContain('REIMPRESIÓN');
     await expect(page.getByText(/reimpresión/)).toBeVisible();
 });
 
@@ -212,9 +229,13 @@ test('la estación imprime la cuenta con precio de docena sumando rondas y la le
     expect(firstRound).toContain('Ronda 1');
     expect(secondRound).toContain('Ronda 2');
     expect(firstRound).not.toContain('$');
-    expect(bill).toContain('12 × Salteña');
-    expect(bill).toContain('1 docena × $&nbsp;18.000');
+    expect(bill).toMatch(
+        /<td>12 Salteña<\/td><td class="right">\$&nbsp;18\.000</,
+    );
+    expect(bill).not.toContain('1 docena');
     expect(bill).toMatch(/TOTAL<\/td><td class="right">\$&nbsp;18\.000</);
+    // A bill whose subtotal equals its total shows the amount once, as TOTAL.
+    expect(bill).not.toContain('Subtotal');
     expect(bill).toContain('Documento no válido como factura');
 });
 
@@ -343,7 +364,7 @@ test('la estación imprime en papel de 58 mm cuando se elige y lo recuerda', asy
     await expect.poll(async () => (await printed()).length).toBe(1);
     const [ticket] = await printed();
     expect(ticket).toContain('size: 58mm auto');
-    expect(ticket).toContain('width: 48mm');
+    expect(ticket).toContain('width: 44mm');
     expect(ticket).toContain('Bebida individual');
 
     await page.getByRole('button', { name: 'Imprimir prueba' }).click();
@@ -390,6 +411,31 @@ test('el detalle de un pedido imprime su cuenta con total y cobro', async ({
     const [bill] = await printed();
     expect(bill).toContain('Mostrador');
     expect(bill).toContain('TOTAL');
-    expect(bill).toContain('A COBRAR');
+    expect(bill).not.toContain('A COBRAR');
     expect(bill).toContain('Nota: Sin hielo');
+});
+
+test('la cuenta lista la docena combinada con sus gustos debajo y el precio una vez', async ({
+    page,
+}) => {
+    billCombinedDozen();
+    const printed = await capturePrints(page);
+    await logIn(page);
+    await page.goto('/admin/print-station');
+    await page
+        .getByRole('button', { name: 'Activar esta PC como estación' })
+        .click();
+    await expect.poll(async () => (await printed()).length).toBe(2);
+
+    const bill = (await printed()).find((html) =>
+        html.includes('Documento no válido como factura'),
+    );
+    expect(bill).toBeDefined();
+    expect(bill).toMatch(
+        /<tr class="line"><td>Docena combinada<\/td><td class="right">\$&nbsp;[\d.]+<\/td><\/tr>/,
+    );
+    expect(bill).toContain('<td colspan="2">- 6 Salteña</td>');
+    expect(bill).toMatch(/<td colspan="2">- 6 Capres/i);
+    expect(bill).not.toContain('12 Docena combinada');
+    expect(bill).not.toContain(' × $');
 });

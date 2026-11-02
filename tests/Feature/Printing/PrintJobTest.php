@@ -153,11 +153,12 @@ final class PrintJobTest extends TestCase
         $this->assertSame('Belgrano 123', $payload['address']);
         $this->assertSame('Noche 21:30', $payload['schedule']);
         $this->assertSame('Tocar timbre', $payload['note']);
-        $this->assertSame('A COBRAR', $payload['payment']);
+        // An unpaid order prints no payment line.
+        $this->assertNull($payload['payment']);
         // JSONB stores object keys in its own order, so compare each line by key.
         $this->assertEquals([
-            ['name' => 'Salteña', 'detail' => '1 docena', 'quantity' => 12, 'unit_price' => 18000, 'total' => 18000],
-            ['name' => 'Coca-Cola', 'detail' => null, 'quantity' => 2, 'unit_price' => 2500, 'total' => 5000],
+            ['name' => 'Salteña', 'detail' => '1 docena', 'quantity' => 12, 'unit_price' => 18000, 'total' => 18000, 'packs' => 1, 'parts' => []],
+            ['name' => 'Coca-Cola', 'detail' => null, 'quantity' => 2, 'unit_price' => 2500, 'total' => 5000, 'packs' => 2, 'parts' => []],
         ], $payload['lines']);
         $this->assertSame(23000, $payload['subtotal']);
         $this->assertSame($order->shipping_fee_snapshot, $payload['shipping']);
@@ -225,8 +226,9 @@ final class PrintJobTest extends TestCase
         $bill = PrintJob::query()->where('kind', 'bill')->sole()->payload;
         // (6 × 1800 + 6 × 1700) less 20% = 16800; plus 2500. The stored jsonb payload does not keep key order.
         $this->assertEquals([
-            ['name' => 'Coca-Cola', 'detail' => null, 'quantity' => 1, 'unit_price' => 2500, 'total' => 2500],
-            ['name' => 'Docena combinada', 'detail' => '6 Dulce, 6 Salteña', 'quantity' => 12, 'unit_price' => 16800, 'total' => 16800],
+            ['name' => 'Coca-Cola', 'detail' => null, 'quantity' => 1, 'unit_price' => 2500, 'total' => 2500, 'packs' => 1, 'parts' => []],
+            ['name' => 'Docena combinada', 'detail' => '6 Dulce, 6 Salteña', 'quantity' => 12, 'unit_price' => 16800, 'total' => 16800,
+                'packs' => 1, 'parts' => [['quantity' => 6, 'name' => 'Dulce'], ['quantity' => 6, 'name' => 'Salteña']]],
         ], $bill['lines']);
         $this->assertSame(19300, $bill['total']);
         $this->assertSame(['Coca-Cola', 'Dulce'], $session->rounds()->where('sequence', 2)->sole()->items()->pluck('name')->all());

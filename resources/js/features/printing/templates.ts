@@ -1,6 +1,11 @@
 import { formatMoney } from '@/lib/format';
 import type { PaperWidth } from './storage';
-import type { BillPayload, KitchenTicketPayload, PrintJob } from './types';
+import type {
+    BillLine,
+    BillPayload,
+    KitchenTicketPayload,
+    PrintJob,
+} from './types';
 
 function escape(value: string | number | null | undefined): string {
     return String(value ?? '')
@@ -19,7 +24,8 @@ function shortDate(date: string): string {
 
 /**
  * Thermal rolls: 80 mm prints about 72 mm and 58 mm about 48 mm, so the narrow roll gets smaller
- * type. Black only, no images: thermal printers print text best.
+ * type; the 58 mm layout keeps 4 mm spare because its driver clipped the last digit at 48 mm.
+ * Black only, no images: thermal printers print text best.
  */
 const LAYOUTS: Record<PaperWidth, Record<string, string>> = {
     80: {
@@ -37,7 +43,7 @@ const LAYOUTS: Record<PaperWidth, Record<string, string>> = {
         total: '16pt',
     },
     58: {
-        printable: '48mm',
+        printable: '44mm',
         base: '10pt',
         h1: '16pt',
         meta: '9pt',
@@ -74,6 +80,8 @@ td { vertical-align: top; padding: 1mm 0; }
 .right { text-align: right; white-space: nowrap; }
 .total td { font-size: ${size.total}; font-weight: 700; }
 .contact { font-size: ${size.bill}; font-weight: 700; }
+.line td { padding-bottom: 0; }
+.part td { padding: 0 0 0 2mm; font-size: ${size.small}; }
 .legend { margin-top: 3mm; text-align: center; font-size: ${size.small}; }
 `;
 }
@@ -84,7 +92,6 @@ function document(title: string, body: string, paper: PaperWidth): string {
 
 export function kitchenTicketHtml(
     ticket: KitchenTicketPayload,
-    reprint: boolean,
     paper: PaperWidth,
 ): string {
     const meta = [
@@ -107,7 +114,6 @@ ${ticket.added_by ? `<div class="meta">Agregado por ${escape(ticket.added_by)}</
 ${details.length ? `<div class="meta">${details.map(escape).join(' · ')}</div>` : ''}
 ${ticket.void ? '<div class="banner">ANULACIÓN — NO PREPARAR</div>' : ''}
 ${ticket.condition ? `<div class="banner">${escape(ticket.condition)}</div>` : ''}
-${reprint ? '<div class="banner">REIMPRESIÓN</div>' : ''}
 <div class="rule"></div>
 <table>${ticket.lines
             .map(
@@ -121,18 +127,39 @@ ${ticket.note ? `<div class="note">Nota: ${escape(ticket.note)}</div>` : ''}`,
     );
 }
 
+/**
+ * "12 Salteña  $ 18.000": units, name and line total. A combined dozen prints its packs and each
+ * flavor below it, without repeating the price.
+ */
+function billLine(line: BillLine): string {
+    const total = `<td class="right">${escape(formatMoney(line.total))}</td>`;
+
+    if (line.parts?.length) {
+        const packs = line.packs && line.packs > 1 ? `${line.packs} × ` : '';
+
+        return `<tr class="line"><td>${escape(`${packs}${line.name}`)}</td>${total}</tr>${line.parts
+            .map(
+                (part) =>
+                    `<tr class="part"><td colspan="2">- ${escape(`${part.quantity} ${part.name}`)}</td></tr>`,
+            )
+            .join('')}`;
+    }
+
+    // Jobs stored before `parts` existed name a combined dozen's flavors in `detail`.
+    const legacyParts =
+        line.parts === undefined && line.detail?.includes(',')
+            ? `<tr class="part"><td colspan="2">${escape(line.detail)}</td></tr>`
+            : '';
+
+    return `<tr><td>${escape(`${line.quantity} ${line.name}`)}</td>${total}</tr>${legacyParts}`;
+}
+
 export function billHtml(
     bill: BillPayload,
-    reprint: boolean,
     restaurant: string,
     paper: PaperWidth,
 ): string {
-    const rows = bill.lines
-        .map(
-            (line) =>
-                `<tr><td>${escape(line.quantity)} × ${escape(line.name)}<br><span class="price">${escape(line.detail ? `${line.detail} × ${formatMoney(line.unit_price)}` : `${formatMoney(line.unit_price)} c/u`)}</span></td><td class="right">${escape(formatMoney(line.total))}</td></tr>`,
-        )
-        .join('');
+    const rows = bill.lines.map(billLine).join('');
     const extra = [
         bill.discount > 0 ? ['Descuento', -bill.discount] : null,
         bill.shipping ? ['Envío', bill.shipping] : null,
@@ -152,17 +179,20 @@ export function billHtml(
         `<h1>${escape(restaurant)}</h1>
 <div class="meta">${escape(bill.title)} · ${escape(bill.order)}</div>
 <div class="meta">${escape(`${shortDate(bill.date)} ${bill.time}`)}${bill.waiter ? ` · Mozo: ${escape(bill.waiter)}` : ''}</div>
-${reprint ? '<div class="banner">REIMPRESIÓN</div>' : ''}
 ${contact.length ? `<div class="rule"></div>${contact.map((line) => `<div class="contact">${escape(line)}</div>`).join('')}` : ''}
 <div class="rule"></div>
 <table class="bill">${rows}</table>
 <div class="rule"></div>
-<table class="bill">
+${
+    extra.length
+        ? `<table class="bill">
 <tr><td>Subtotal</td><td class="right">${escape(formatMoney(bill.subtotal))}</td></tr>
 ${extra.map(([label, value]) => `<tr><td>${escape(label)}</td><td class="right">${escape(formatMoney(value))}</td></tr>`).join('')}
-</table>
+</table>`
+        : ''
+}
 <table class="total"><tr><td>TOTAL</td><td class="right">${escape(formatMoney(bill.total))}</td></tr></table>
-${bill.payment ? `<div class="banner">${escape(bill.payment)}</div>` : ''}
+${bill.payment && bill.payment !== 'A COBRAR' ? `<div class="meta">${escape(bill.payment)}</div>` : ''}
 ${bill.note ? `<div class="note">Nota: ${escape(bill.note)}</div>` : ''}
 <div class="legend">${escape(bill.legend)}</div>`,
         paper,
@@ -175,8 +205,8 @@ export function jobHtml(
     paper: PaperWidth,
 ): string {
     return job.kind === 'bill'
-        ? billHtml(job.payload, job.reprint, restaurant, paper)
-        : kitchenTicketHtml(job.payload, job.reprint, paper);
+        ? billHtml(job.payload, restaurant, paper)
+        : kitchenTicketHtml(job.payload, paper);
 }
 
 export function testTicketHtml(now: Date, paper: PaperWidth): string {

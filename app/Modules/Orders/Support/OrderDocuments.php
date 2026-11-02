@@ -121,7 +121,7 @@ final readonly class OrderDocuments
             'delivery_date' => $order->delivery_date?->toDateString(),
             'note' => $order->notes,
             'payment' => match ($order->payment_status) {
-                PaymentStatus::Unpaid => 'A COBRAR',
+                PaymentStatus::Unpaid => null,
                 PaymentStatus::Paid => trim('Pagado'.($order->payment_method === null ? '' : ' · '.self::PAYMENT_METHODS[$order->payment_method->value])),
                 PaymentStatus::NotRequired => 'No requiere pago',
             },
@@ -146,9 +146,13 @@ final readonly class OrderDocuments
             'quantity' => $item->units_count,
             'unit_price' => $item->unit_price,
             'total' => $item->line_total,
+            // A combined dozen prints its packs on one line and each flavor below it.
+            'packs' => $item->quantity,
+            'parts' => $item->compositions->sortBy('id')->map(fn ($part): array => ['quantity' => $part->quantity, 'name' => $part->product_name])->values()->all(),
         ]);
         $addons = $order->toppings()->orderBy('id')->get()->map(fn ($topping): array => [
             'name' => $topping->name, 'detail' => null, 'quantity' => $topping->quantity, 'unit_price' => $topping->unit_price, 'total' => $topping->subtotal,
+            'packs' => $topping->quantity, 'parts' => [],
         ]);
         $subtotal = (int) $order->items_subtotal + (int) $order->toppings_subtotal;
         $discount = (int) $order->discount_amount;
