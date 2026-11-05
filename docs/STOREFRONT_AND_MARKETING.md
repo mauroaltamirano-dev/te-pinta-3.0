@@ -4,15 +4,15 @@ Covers the public site and checkout (`PublicSite`, `Products`, `Orders`), featur
 
 ## Public site
 
-| Route | Purpose |
-| --- | --- |
-| `GET /` | Home (`PublicHomeController`): hero and the currently visible featured product, if any |
-| `GET /menu` | Menu page; data from `GET /menu/catalog` |
-| `GET /menu/{slug}` | Product detail |
-| `GET /cart` | Cart page |
-| `GET /checkout/options` | Available add-ons and today's business date |
-| `POST /checkout/price-preview` | Backend quote (throttle 20/min) |
-| `POST /checkout/orders` | Create the order (throttle 5/min) |
+| Route                          | Purpose                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `GET /`                        | Home (`PublicHomeController`): hero and the currently visible featured product, if any |
+| `GET /menu`                    | Menu page; data from `GET /menu/catalog`                                               |
+| `GET /menu/{slug}`             | Product detail                                                                         |
+| `GET /cart`                    | Cart page                                                                              |
+| `GET /checkout/options`        | Available add-ons and today's business date                                            |
+| `POST /checkout/price-preview` | Backend quote (throttle 20/min)                                                        |
+| `POST /checkout/orders`        | Create the order (throttle 5/min)                                                      |
 
 - Coming-soon switch: `config('public_site.open')` (`PUBLIC_SITE_OPEN`; defaults to closed only when `APP_ENV=production`, open elsewhere). While closed, `GET /` renders `public/coming-soon` (standalone teaser without the storefront navigation: empanadas only, no location or unannounced offer; WhatsApp link from `whatsapp_order_phone`, hidden when empty), and `EnsurePublicSiteIsOpen` redirects the other public pages to `/` and answers 404 to the catalog and checkout endpoints, so no public order can be created. The admin is not affected. Launch, in order: release the approved commit with `deploy/release.sh build <commit>` and `RELEASE_ENV_FILE=~/tepinta-ops/production.env APP_STORAGE_ROOT=$HOME/tepinta-data/storage RELEASE_CONFIRM=yes deploy/release.sh deploy <sha>` (backup, migrations such as `public_ordering_hours`, switch of app, scheduler and public app, smoke test with automatic switch back; [OPERATIONS.md](OPERATIONS.md)); check the ordering hours, WhatsApp number and delivery fee in Configuración; restart the gateway from the approved `deploy/cloudflare/nginx.conf` (security headers); then set `PUBLIC_SITE_OPEN=true` in the production env file and recreate only the public app (`release.sh deploy` refuses the current release): `PUBLIC_APP_IMAGE=tepinta3:<sha> PUBLIC_APP_ENV_FILE=$HOME/tepinta-ops/production.env APP_STORAGE_ROOT=$HOME/tepinta-data/storage PUBLIC_APP_PORT=8084 DATABASE_DOCKER_NETWORK=tepinta-production docker compose --project-name public-app --file ~/tepinta-releases/<sha>/deploy/cloudflare/public-app/compose.yaml up --detach --no-build --pull never --force-recreate --wait public-app`. The image has no config cache, so the new value applies on recreate; removing the line and recreating closes the site again. Each step needs the owner's authorization.
 - Restaurant identity: the name and storefront copy (home eyebrow, headline and its highlighted fragment, intro, browser-tab title, up to three highlights shown under the hero, footer text, the footer "Qué ofrecemos" list and the "Nuestro local" tags (up to six each), the "Cómo llegar" Google Maps link (https only), location, coming-soon text and empty-cart text) come from the current restaurant row through `Core/Branding/RestaurantIdentity`, shared with every Inertia page as the `restaurant` prop and edited in **Configuración → General → Nombre y textos de la web** (`PUT /admin/settings/general/identity`, `catalog.manage`). An empty text, list or link hides its piece (the headline falls back to the name; coming-soon and empty-cart texts fall back to neutral copy). The server renders the name into `<meta name="application-name">` and the page titles read it at runtime, so one frontend build serves every installation. Brand images (logos, badge, hero, favicon, PWA manifest) are still Te Pinta's files.
@@ -57,12 +57,12 @@ Admin: `/admin/marketing` (create, edit, preview, disable). The product settings
 
 `marketing_featured_products` keeps every past, current, future and disabled recommendation: `product_id`, optional plain-text `headline` (≤ 80) and `short_copy` (≤ 240), `starts_at` (inclusive, required), `ends_at` (exclusive, optional), `is_enabled`. It never copies catalog fields or prices.
 
-| Derived status | Rule |
-| --- | --- |
-| Inactive | `is_enabled = false` |
-| Finished | enabled and `ends_at <= now` |
-| Scheduled | enabled and `starts_at > now` |
-| Active | enabled, `starts_at <= now`, and `ends_at` null or `now < ends_at` |
+| Derived status | Rule                                                               |
+| -------------- | ------------------------------------------------------------------ |
+| Inactive       | `is_enabled = false`                                               |
+| Finished       | enabled and `ends_at <= now`                                       |
+| Scheduled      | enabled and `starts_at > now`                                      |
+| Active         | enabled, `starts_at <= now`, and `ends_at` null or `now < ends_at` |
 
 - Windows are `[starts_at, ends_at)`; adjacent windows are valid. Enabled windows cannot overlap: a partial GiST exclusion constraint (per restaurant) is the concurrency authority, and SQLSTATE `23P01` is translated into the same validation error as the application's pre-check. No cron is needed for status changes.
 - Instants are stored in UTC; admin input and display use the Orders business time zone, never the browser's.
@@ -88,12 +88,12 @@ n8n -> POST .../{publication}/published | .../failed
 
 ### Data and rules
 
-| Table | Purpose |
-| --- | --- |
-| `instagram_automation_settings` | Operator switch (default off) |
-| `instagram_story_assets` | Private normalized JPEGs and metadata |
-| `instagram_story_schedules` | Name, local time, ISO weekdays `1..7`, asset, active flag, `sort_order` 1–999 |
-| `instagram_story_publications` | Queue and immutable history: unique `(schedule_id, scheduled_for)`, `queue_order` snapshot, attempts, Meta IDs, failure code, `requires_manual_review`, `archived_at` |
+| Table                           | Purpose                                                                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instagram_automation_settings` | Operator switch (default off)                                                                                                                                         |
+| `instagram_story_assets`        | Private normalized JPEGs and metadata                                                                                                                                 |
+| `instagram_story_schedules`     | Name, local time, ISO weekdays `1..7`, asset, active flag, `sort_order` 1–999                                                                                         |
+| `instagram_story_publications`  | Queue and immutable history: unique `(schedule_id, scheduled_for)`, `queue_order` snapshot, attempts, Meta IDs, failure code, `requires_manual_review`, `archived_at` |
 
 - `instagram:generate-publications` runs every minute and creates `pending` rows that are due in `INSTAGRAM_AUTOMATION_TIMEZONE`; the unique key makes repeated runs harmless. `instagram:fail-stale-publications` runs every five minutes.
 - The claim locks one eligible row with `FOR UPDATE SKIP LOCKED` (ordered by due instant, queue order, ID), moves it `pending → processing` and increments attempts. Callbacks accept only `processing` rows.
@@ -108,16 +108,16 @@ n8n -> POST .../{publication}/published | .../failed
 
 ### Environment
 
-| Variable | Meaning (default) |
-| --- | --- |
-| `INSTAGRAM_AUTOMATION_ENABLED` | Deployment kill switch (`false`) |
-| `INSTAGRAM_AUTOMATION_TIMEZONE` | Schedule time zone (`America/Argentina/Cordoba`) |
-| `INSTAGRAM_AUTOMATION_MAX_ATTEMPTS` | Claims allowed for retryable failures (`3`) |
+| Variable                                          | Meaning (default)                                      |
+| ------------------------------------------------- | ------------------------------------------------------ |
+| `INSTAGRAM_AUTOMATION_ENABLED`                    | Deployment kill switch (`false`)                       |
+| `INSTAGRAM_AUTOMATION_TIMEZONE`                   | Schedule time zone (`America/Argentina/Cordoba`)       |
+| `INSTAGRAM_AUTOMATION_MAX_ATTEMPTS`               | Claims allowed for retryable failures (`3`)            |
 | `INSTAGRAM_AUTOMATION_PROCESSING_TIMEOUT_MINUTES` | Age at which `processing` becomes manual review (`20`) |
-| `INSTAGRAM_AUTOMATION_MEDIA_URL_TTL_MINUTES` | Signed URL lifetime (`90`) |
-| `INSTAGRAM_AUTOMATION_MEDIA_DISK` | Private disk (`local`) |
-| `INSTAGRAM_AUTOMATION_PUBLIC_MEDIA_BASE_URL` | Public HTTPS origin used only for media (`APP_URL`) |
-| `N8N_AUTOMATION_TOKEN` | Bearer secret shared only with the n8n POS credential |
+| `INSTAGRAM_AUTOMATION_MEDIA_URL_TTL_MINUTES`      | Signed URL lifetime (`90`)                             |
+| `INSTAGRAM_AUTOMATION_MEDIA_DISK`                 | Private disk (`local`)                                 |
+| `INSTAGRAM_AUTOMATION_PUBLIC_MEDIA_BASE_URL`      | Public HTTPS origin used only for media (`APP_URL`)    |
+| `N8N_AUTOMATION_TOKEN`                            | Bearer secret shared only with the n8n POS credential  |
 
 Generate the token with a password manager or `openssl rand -hex 32`; never reuse `APP_KEY` or the Meta token.
 
@@ -136,14 +136,14 @@ Meta setup: the Instagram account must be **Business** and linked to a Facebook 
 
 Shutdown: turn off the UI switch; for an incident also set `INSTAGRAM_AUTOMATION_ENABLED=false` and reload configuration. If credentials may be compromised: deactivate the n8n workflow, rotate `N8N_AUTOMATION_TOKEN` on both sides, revoke the Meta token, review history before re-enabling. Never delete pending or processing rows to hide an incident.
 
-| Symptom | Safe action |
-| --- | --- |
-| Claim returns `401` | Token differs or is empty; rotate on both sides |
-| Claim returns `204` | Check switches, due time, schedule/asset active flags, attempts |
-| Meta cannot fetch `media_url` | Test the exact signed URL from outside the tailnet; check Funnel, DNS/TLS, expiry, clock |
-| Publication stuck in processing | Wait for the timeout to flag manual review, then reconcile in Instagram and n8n |
-| Published callback failed | Do not retry: Meta may have published; reconcile manually |
-| Rate-limit error | Pause claims and wait for quota |
+| Symptom                         | Safe action                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| Claim returns `401`             | Token differs or is empty; rotate on both sides                                          |
+| Claim returns `204`             | Check switches, due time, schedule/asset active flags, attempts                          |
+| Meta cannot fetch `media_url`   | Test the exact signed URL from outside the tailnet; check Funnel, DNS/TLS, expiry, clock |
+| Publication stuck in processing | Wait for the timeout to flag manual review, then reconcile in Instagram and n8n          |
+| Published callback failed       | Do not retry: Meta may have published; reconcile manually                                |
+| Rate-limit error                | Pause claims and wait for quota                                                          |
 
 n8n backups: the `n8n-data` volume (SQLite, encrypted credentials, workflow state) is usable only with the matching `N8N_ENCRYPTION_KEY`. Stop n8n, archive the volume, store the archive and the key off-site and separately from the repository. Pin `N8N_IMAGE` to an exact version; back up before upgrading.
 
