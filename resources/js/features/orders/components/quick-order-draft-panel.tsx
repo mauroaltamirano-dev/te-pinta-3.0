@@ -1,5 +1,7 @@
 import { Minus, Plus, ShoppingBasket, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import type { AdminProductOption } from '../admin-order-types';
 import type { AdminOrderDraft } from '../hooks/use-admin-order-draft';
 import { PriceSummary } from './price-summary';
@@ -149,6 +151,18 @@ export function QuickOrderDraftPanel({
                         No pudimos calcular el precio. Intentá nuevamente.
                     </p>
                 )}
+
+                <div className="mt-5 grid gap-2">
+                    <Label htmlFor="quick-order-notes">Notas</Label>
+                    <Textarea
+                        id="quick-order-notes"
+                        value={draft.form.data.notes}
+                        onChange={(event) =>
+                            draft.form.setData('notes', event.target.value)
+                        }
+                        placeholder="Ej.: sin aceitunas"
+                    />
+                </div>
             </div>
 
             <div className="grid gap-2 border-t border-admin-border pt-4">
