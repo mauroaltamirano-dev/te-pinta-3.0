@@ -59,6 +59,12 @@ export default function EditOrder({
     };
     const updatedTotal = draft.quote?.total ?? order.total;
     const difference = updatedTotal - order.total;
+    const showDeliveryPeriodFeedback =
+        order.status === 'pending_confirmation' &&
+        order.draft.delivery_period === null;
+    const submissionErrors = Object.entries(draft.form.errors).filter(
+        ([field]) => !showDeliveryPeriodFeedback || field !== 'delivery_period',
+    );
 
     if (order.closed_edit_required) {
         return (
@@ -136,6 +142,9 @@ export default function EditOrder({
                                     customers={customers}
                                     addons={addons}
                                     minimumDeliveryDate={null}
+                                    showDeliveryPeriodFeedback={
+                                        showDeliveryPeriodFeedback
+                                    }
                                 />
                             </CardContent>
                         </Card>
@@ -239,16 +248,14 @@ export default function EditOrder({
                                 {draft.quoteError}
                             </p>
                         )}
-                        {Object.keys(draft.form.errors).length > 0 && (
+                        {submissionErrors.length > 0 && (
                             <div
                                 role="alert"
                                 className="grid gap-1 text-sm text-destructive"
                             >
-                                {Object.values(draft.form.errors).map(
-                                    (error) => (
-                                        <p key={error}>{error}</p>
-                                    ),
-                                )}
+                                {submissionErrors.map(([field, error]) => (
+                                    <p key={field}>{error}</p>
+                                ))}
                             </div>
                         )}
                         <Button
