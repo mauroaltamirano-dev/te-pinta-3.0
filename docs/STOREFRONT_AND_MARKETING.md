@@ -77,6 +77,10 @@ Not implemented: discounts, promotions, coupons, combos, banners, Marketing-to-I
 
 ## Instagram Story automation
 
+In **Marketing → Instagram**, **Programaciones** opens in **En uso**: active schedules with an active image, ordered by next run. **Sin imagen** surfaces schedules that need an image, **Inactivas** shows paused schedules, and **Todas** also includes schedules hidden from the default view. **Biblioteca** and **Historial** are separate views.
+
+**Ocultar de mi vista** is a preference for the signed-in user in the current browser. Restore the schedule from **Todas**. Hiding never pauses a schedule or changes its queue position.
+
 Laravel keeps assets, schedules, the queue and publication history. n8n Community Edition (deployed separately from `ops/n8n/`) claims work through a bearer-protected API and performs the official Meta container/publish calls. n8n never reads PostgreSQL.
 
 ```text

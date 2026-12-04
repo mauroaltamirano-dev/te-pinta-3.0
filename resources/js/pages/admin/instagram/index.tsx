@@ -1,17 +1,14 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
-    CalendarClock,
-    Clock3,
     EllipsisVertical,
     Eye,
     ImagePlus,
-    Instagram,
     Pencil,
-    Plus,
     Send,
     Trash2,
     TriangleAlert,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -41,11 +38,10 @@ import { AssetDialog } from '@/features/instagram/components/asset-dialog';
 import { InstagramSwitch } from '@/features/instagram/components/instagram-switch';
 import { PublicationHistory } from '@/features/instagram/components/publication-history';
 import { ScheduleDialog } from '@/features/instagram/components/schedule-dialog';
+import { ScheduleList } from '@/features/instagram/components/schedule-list';
 import {
     categoryLabel,
-    describeDays,
     formatPublicationDate,
-    formatRelativeRun,
     isStoryRatio,
 } from '@/features/instagram/presentation';
 import { instagramRoutes } from '@/features/instagram/routes';
@@ -54,8 +50,26 @@ import type {
     InstagramStoryAsset,
     InstagramStorySchedule,
 } from '@/features/instagram/types';
-import { useRestaurantIdentity } from '@/hooks/use-restaurant-identity';
 import { cn } from '@/lib/utils';
+import type { Auth } from '@/types';
+
+const sections = [
+    { id: 'schedules', label: 'Programaciones' },
+    { id: 'library', label: 'Biblioteca' },
+    { id: 'history', label: 'Historial' },
+] as const;
+
+type Section = (typeof sections)[number]['id'];
+
+function initialSection(url: string): Section {
+    const query = new URLSearchParams(url.split('?')[1]);
+
+    return ['status', 'period', 'search', 'show_archived', 'page'].some((key) =>
+        query.has(key),
+    )
+        ? 'history'
+        : 'schedules';
+}
 
 export default function InstagramAutomation({
     automation,
@@ -67,7 +81,11 @@ export default function InstagramAutomation({
     operational_summary,
     pending_publications_count = 0,
 }: InstagramPageProps) {
-    const restaurant = useRestaurantIdentity();
+    const {
+        props: { auth },
+        url,
+    } = usePage<{ auth: Auth }>();
+    const [section, setSection] = useState(() => initialSection(url));
     const [automationSaving, setAutomationSaving] = useState(false);
     const [scheduleDialog, setScheduleDialog] =
         useState<InstagramStorySchedule | null>();
@@ -81,6 +99,7 @@ export default function InstagramAutomation({
     const [assetPreview, setAssetPreview] =
         useState<InstagramStoryAsset | null>(null);
     const activeAssets = assets.filter((asset) => asset.is_active);
+    const libraryAssets = section === 'library' ? assets : [];
 
     const toggleAutomation = (enabled: boolean) => {
         setAutomationSaving(true);
@@ -135,33 +154,15 @@ export default function InstagramAutomation({
     const manualAsset = activeAssets.find(
         (asset) => asset.id.toString() === manualAssetId,
     );
-    const schedulesByTime = schedules.reduce<
-        Record<string, InstagramStorySchedule[]>
-    >((groups, schedule) => {
-        if (schedule.is_active) {
-            (groups[schedule.time] ??= []).push(schedule);
-        }
-
-        return groups;
-    }, {});
 
     return (
         <>
             <Head title="Instagram" />
-            <section className="grid gap-6 font-orders">
-                <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                    <div>
-                        <p className="text-xs font-semibold tracking-[0.16em] text-admin-accent-text uppercase">
-                            Marketing
-                        </p>
-                        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-admin-text-primary">
-                            Instagram
-                        </h1>
-                        <p className="mt-1 max-w-2xl text-sm text-admin-text-tertiary">
-                            Prepará las historias de cada día. {restaurant.name}{' '}
-                            crea la cola y n8n se encarga de publicarlas.
-                        </p>
-                    </div>
+            <section className="grid gap-4 font-orders sm:gap-5">
+                <header className="flex items-center justify-between gap-2">
+                    <h1 className="text-3xl font-semibold tracking-tight text-admin-text-primary">
+                        Instagram
+                    </h1>
                     <Button
                         type="button"
                         variant="outline"
@@ -175,65 +176,31 @@ export default function InstagramAutomation({
 
                 <section
                     aria-labelledby="automation-title"
-                    className="grid gap-5 rounded-xl border border-admin-border bg-admin-surface p-5 lg:grid-cols-[1fr_auto] lg:items-center"
+                    className="grid gap-1 rounded-xl border border-admin-border bg-admin-surface px-3 py-2"
                 >
-                    <div className="flex items-start gap-4">
-                        <div
-                            className={cn(
-                                'flex size-11 shrink-0 items-center justify-center rounded-xl',
-                                automation.effective_enabled
-                                    ? 'bg-admin-action text-admin-accent-text'
-                                    : 'bg-admin-surface-raised text-admin-text-tertiary',
-                            )}
-                        >
-                            <Instagram className="size-5" />
-                        </div>
-                        <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h2
-                                    id="automation-title"
-                                    className="text-lg font-semibold text-admin-text-primary"
-                                >
-                                    Automatización de Instagram
-                                </h2>
-                                <Badge
-                                    variant="outline"
-                                    className={cn(
-                                        automation.effective_enabled
-                                            ? 'border-success/40 bg-success-subtle text-success'
-                                            : 'border-admin-border bg-admin-surface-raised text-admin-text-secondary',
-                                    )}
-                                >
-                                    {automation.effective_enabled
-                                        ? 'Activa'
-                                        : 'Pausada'}
-                                </Badge>
-                            </div>
-                            <p className="mt-1 text-sm text-admin-text-secondary">
+                    <div className="flex min-h-9 items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <h2
+                                id="automation-title"
+                                className="text-sm font-semibold text-admin-text-primary"
+                            >
+                                Automatización
+                            </h2>
+                            <Badge
+                                variant="outline"
+                                className={cn(
+                                    automation.effective_enabled
+                                        ? 'border-success/40 bg-success-subtle text-success'
+                                        : 'border-admin-border bg-admin-surface-raised text-admin-text-secondary',
+                                )}
+                            >
                                 {!automation.available
-                                    ? 'La automatización está deshabilitada en la configuración del servidor.'
+                                    ? 'Deshabilitada'
                                     : automation.effective_enabled
-                                      ? 'Las programaciones activas pueden generar publicaciones.'
-                                      : 'No se crearán nuevas publicaciones automáticas.'}
-                            </p>
-                            <p className="mt-2 flex items-center gap-1.5 text-xs text-admin-text-tertiary">
-                                <Clock3 className="size-3.5" /> Zona horaria:{' '}
-                                {automation.timezone}
-                            </p>
-                            {operational_summary?.last_automatic_published_at && (
-                                <p className="mt-1 text-xs text-admin-text-tertiary">
-                                    Última publicación automática exitosa:{' '}
-                                    {formatPublicationDate(
-                                        operational_summary.last_automatic_published_at,
-                                    )}
-                                </p>
-                            )}
+                                      ? 'Activa'
+                                      : 'Pausada'}
+                            </Badge>
                         </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 border-t border-admin-border pt-4 lg:border-t-0 lg:pt-0">
-                        <span className="text-sm font-semibold text-admin-text-primary">
-                            {automation.effective_enabled ? 'ON' : 'OFF'}
-                        </span>
                         <InstagramSwitch
                             checked={automation.enabled}
                             disabled={automationSaving || !automation.available}
@@ -241,133 +208,66 @@ export default function InstagramAutomation({
                             onCheckedChange={toggleAutomation}
                         />
                     </div>
+                    <details className="text-xs text-admin-text-secondary">
+                        <summary className="min-h-8 w-fit py-2">
+                            Detalles de automatización
+                        </summary>
+                        {!automation.available && (
+                            <p>
+                                La automatización está deshabilitada en la
+                                configuración del servidor.
+                            </p>
+                        )}
+                        <p>Zona horaria: {automation.timezone}</p>
+                        {operational_summary?.last_automatic_published_at && (
+                            <p>
+                                Última publicación automática exitosa:{' '}
+                                {formatPublicationDate(
+                                    operational_summary.last_automatic_published_at,
+                                )}
+                            </p>
+                        )}
+                    </details>
                 </section>
+
+                <nav
+                    aria-label="Secciones de Instagram"
+                    className="grid grid-cols-3 rounded-xl border border-admin-border bg-admin-surface-raised p-1 sm:w-fit"
+                >
+                    {sections.map(({ id, label }) => (
+                        <Button
+                            key={id}
+                            type="button"
+                            variant="ghost"
+                            aria-pressed={section === id}
+                            className={cn(
+                                'h-11 min-w-0 px-1 text-xs sm:px-4 sm:text-sm',
+                                section === id &&
+                                    'bg-admin-surface text-admin-accent-text shadow-xs',
+                            )}
+                            onClick={() => setSection(id)}
+                        >
+                            {label}
+                        </Button>
+                    ))}
+                </nav>
+
+                {section === 'schedules' && (
+                    <ScheduleList
+                        key={auth.user.id}
+                        userId={auth.user.id}
+                        timezone={automation.timezone}
+                        schedules={schedules}
+                        onAdd={() => setScheduleDialog(null)}
+                        onEdit={setScheduleDialog}
+                        onPreview={setAssetPreview}
+                    />
+                )}
 
                 <section
-                    aria-labelledby="schedules-title"
-                    className="grid gap-4"
+                    aria-labelledby="library-title"
+                    className={section === 'library' ? 'grid gap-4' : 'hidden'}
                 >
-                    <SectionHeader
-                        id="schedules-title"
-                        eyebrow="Próximas historias"
-                        title="Programaciones"
-                        description="Los horarios se evalúan con la zona horaria configurada."
-                        action={
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                className="text-admin-accent-text hover:bg-admin-action hover:text-admin-accent-text"
-                                onClick={() => setScheduleDialog(null)}
-                            >
-                                <Plus /> Agregar
-                            </Button>
-                        }
-                    />
-                    {Object.entries(schedulesByTime)
-                        .filter(([, sameTime]) => sameTime.length > 1)
-                        .map(([time, sameTime]) => (
-                            <p
-                                key={time}
-                                className="rounded-lg border border-admin-border bg-admin-surface px-3 py-2 text-sm text-admin-text-secondary"
-                            >
-                                <strong className="font-semibold text-admin-text-primary">
-                                    {sameTime.length} historias programadas a
-                                    las {time}.
-                                </strong>{' '}
-                                Se publicarán en cola, una detrás de otra, según
-                                su orden.
-                            </p>
-                        ))}
-                    {schedules.length > 0 ? (
-                        <div className="grid gap-3 lg:grid-cols-2">
-                            {schedules.map((schedule) => (
-                                <button
-                                    key={schedule.id}
-                                    type="button"
-                                    onClick={() => setScheduleDialog(schedule)}
-                                    className="group grid min-h-32 grid-cols-[5rem_1fr_auto] items-center gap-4 rounded-xl border border-admin-border bg-admin-surface p-4 text-left transition-colors hover:border-admin-accent/40 focus-visible:ring-2 focus-visible:ring-admin-accent focus-visible:outline-none"
-                                >
-                                    {schedule.asset ? (
-                                        <img
-                                            src={schedule.asset.preview_url}
-                                            alt=""
-                                            className="aspect-[9/16] h-24 rounded-lg object-cover ring-1 ring-admin-border"
-                                        />
-                                    ) : (
-                                        <span className="flex aspect-[9/16] h-24 items-center justify-center rounded-lg bg-admin-surface-raised text-admin-text-tertiary">
-                                            <ImagePlus className="size-5" />
-                                        </span>
-                                    )}
-                                    <span className="min-w-0">
-                                        <span className="flex items-center gap-2">
-                                            <span className="text-2xl font-semibold text-admin-text-primary tabular-nums">
-                                                {schedule.time}
-                                            </span>
-                                            <Badge
-                                                variant="outline"
-                                                className={cn(
-                                                    schedule.is_active
-                                                        ? 'border-success/40 bg-success-subtle text-success'
-                                                        : 'border-admin-border bg-admin-surface-raised text-admin-text-secondary',
-                                                )}
-                                            >
-                                                {schedule.is_active
-                                                    ? 'Activa'
-                                                    : 'Inactiva'}
-                                            </Badge>
-                                        </span>
-                                        <span className="mt-1 block truncate text-sm font-semibold text-admin-text-primary">
-                                            {schedule.name}
-                                        </span>
-                                        <span className="mt-1 block truncate text-xs text-admin-text-tertiary">
-                                            {schedule.asset?.name ??
-                                                'Sin imagen'}{' '}
-                                            ·{' '}
-                                            {describeDays(
-                                                schedule.days_of_week,
-                                            )}
-                                        </span>
-                                        <span className="mt-1 block text-xs text-admin-text-tertiary">
-                                            {formatRelativeRun(
-                                                schedule.next_run_at,
-                                            )
-                                                ? `Próxima: ${formatRelativeRun(schedule.next_run_at)}`
-                                                : 'Próxima ejecución no disponible'}
-                                            {schedulesByTime[schedule.time]
-                                                ?.length > 1 &&
-                                                ` · Orden ${
-                                                    schedulesByTime[
-                                                        schedule.time
-                                                    ].findIndex(
-                                                        (item) =>
-                                                            item.id ===
-                                                            schedule.id,
-                                                    ) + 1
-                                                }`}
-                                        </span>
-                                        {!schedule.asset && (
-                                            <span className="mt-2 flex items-center gap-1 text-xs text-warning">
-                                                <TriangleAlert className="size-3.5" />
-                                                Necesita una imagen
-                                            </span>
-                                        )}
-                                    </span>
-                                    <Pencil className="size-4 text-admin-text-tertiary group-hover:text-admin-accent-text" />
-                                </button>
-                            ))}
-                        </div>
-                    ) : (
-                        <EmptyState
-                            icon={CalendarClock}
-                            title="Todavía no hay programaciones"
-                            description="Creá el primer horario para empezar a preparar la cola diaria."
-                            actionLabel="Crear programación"
-                            onAction={() => setScheduleDialog(null)}
-                        />
-                    )}
-                </section>
-
-                <section aria-labelledby="library-title" className="grid gap-4">
                     <SectionHeader
                         id="library-title"
                         eyebrow="Contenido disponible"
@@ -383,9 +283,9 @@ export default function InstagramAutomation({
                             </Button>
                         }
                     />
-                    {assets.length > 0 ? (
+                    {libraryAssets.length > 0 ? (
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                            {assets.map((asset) => (
+                            {libraryAssets.map((asset) => (
                                 <article
                                     key={asset.id}
                                     className="group overflow-hidden rounded-xl border border-admin-border bg-admin-surface"
@@ -520,20 +420,25 @@ export default function InstagramAutomation({
                     )}
                 </section>
 
-                <section aria-labelledby="history-title" className="grid gap-4">
-                    <SectionHeader
-                        id="history-title"
-                        eyebrow="Actividad reciente"
-                        title="Historial"
-                        description="Publicaciones automáticas y envíos manuales, sin perder la auditoría."
-                    />
-                    <PublicationHistory
-                        publications={publications}
-                        filters={publication_filters}
-                        pagination={publication_pagination}
-                        summary={operational_summary}
-                    />
-                </section>
+                {section === 'history' && (
+                    <section
+                        aria-labelledby="history-title"
+                        className="grid gap-4"
+                    >
+                        <SectionHeader
+                            id="history-title"
+                            eyebrow="Actividad reciente"
+                            title="Historial"
+                            description="Publicaciones automáticas y envíos manuales, sin perder la auditoría."
+                        />
+                        <PublicationHistory
+                            publications={publications}
+                            filters={publication_filters}
+                            pagination={publication_pagination}
+                            summary={operational_summary}
+                        />
+                    </section>
+                )}
             </section>
 
             {scheduleDialog !== undefined && (
@@ -752,7 +657,7 @@ function EmptyState({
     actionLabel,
     onAction,
 }: {
-    icon: typeof CalendarClock;
+    icon: LucideIcon;
     title: string;
     description: string;
     actionLabel: string;

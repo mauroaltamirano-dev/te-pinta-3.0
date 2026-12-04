@@ -12,6 +12,8 @@ export type InstagramFixture = {
     schedules: {
         first: { id: number; name: string };
         second: { id: number; name: string };
+        inactive: { id: number; name: string };
+        no_image: { id: number; name: string };
     };
     publications: Record<string, { id: number; name: string }>;
 };

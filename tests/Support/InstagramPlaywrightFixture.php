@@ -23,6 +23,8 @@ final class InstagramPlaywrightFixture
 
         $scheduleOne = self::schedule("{$identity} Tomando pedidos", $scheduleAsset['id'], 1, $now);
         $scheduleTwo = self::schedule("{$identity} Menú", $scheduleAsset['id'], 2, $now);
+        $inactive = self::schedule("{$identity} Pausada", $replacementAsset['id'], 1, $now, false);
+        $noImage = self::schedule("{$identity} Pendiente de imagen", null, 1, $now, false);
 
         $publications = [];
         foreach ([
@@ -83,6 +85,8 @@ final class InstagramPlaywrightFixture
             'schedules' => [
                 'first' => ['id' => $scheduleOne, 'name' => "{$identity} Tomando pedidos"],
                 'second' => ['id' => $scheduleTwo, 'name' => "{$identity} Menú"],
+                'inactive' => ['id' => $inactive, 'name' => "{$identity} Pausada"],
+                'no_image' => ['id' => $noImage, 'name' => "{$identity} Pendiente de imagen"],
             ],
             'publications' => $publications,
         ];
@@ -145,14 +149,14 @@ final class InstagramPlaywrightFixture
         }
     }
 
-    private static function schedule(string $name, int $assetId, int $sortOrder, Carbon $now): int
+    private static function schedule(string $name, ?int $assetId, int $sortOrder, Carbon $now, bool $active = true): int
     {
         $attributes = [
             'asset_id' => $assetId,
             'name' => $name,
             'time' => '19:00',
             'days_of_week' => json_encode([1, 2, 3, 4, 5, 6, 7], JSON_THROW_ON_ERROR),
-            'is_active' => true,
+            'is_active' => $active,
             'created_at' => $now,
             'updated_at' => $now,
         ];

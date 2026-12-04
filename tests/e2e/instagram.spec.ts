@@ -3,6 +3,8 @@ import { createInstagramFixture } from './support/instagram-fixtures';
 import type { InstagramFixture } from './support/instagram-fixtures';
 import { expect, test } from './support/test';
 
+test.use({ timezoneId: 'UTC' });
+
 async function logIn(page: Page) {
     await page.goto('/login');
     await page
@@ -34,6 +36,14 @@ function history(page: Page): Locator {
     return page.locator('section[aria-labelledby="history-title"]');
 }
 
+function schedulesPanel(page: Page): Locator {
+    return page.locator('section[aria-labelledby="schedules-title"]');
+}
+
+function openSection(page: Page, name: string) {
+    return page.getByRole('button', { name, exact: true }).click();
+}
+
 async function searchHistory(page: Page, value: string) {
     const section = history(page);
     await section.getByLabel('Buscar por nombre de historia').fill(value);
@@ -52,6 +62,104 @@ async function openPublicationMenu(page: Page, name: string) {
         .click();
 }
 
+test('programaciones abre en uso y permite revisar las inactivas y las que no tienen imagen', async ({
+    page,
+}, testInfo) => {
+    const fixture = await openInstagram(
+        page,
+        testInfo,
+        'instagram-schedule-filters',
+    );
+    const section = schedulesPanel(page);
+    const mobile = testInfo.project.name.includes('mobile');
+    const filter = async (label: string, value: string) => {
+        if (mobile) {
+            await section
+                .getByRole('combobox', { name: 'Filtrar programaciones' })
+                .selectOption(value);
+        } else {
+            await section
+                .getByRole('button', { name: new RegExp(`^${label}`) })
+                .click();
+        }
+    };
+    const listed = (name: string) => section.getByText(name, { exact: true });
+
+    await expect(listed(fixture.schedules.first.name)).toBeVisible();
+
+    const firstSchedule = section
+        .getByRole('listitem')
+        .filter({ hasText: fixture.schedules.first.name });
+
+    await expect(firstSchedule.getByText(/^Próxima: .*19:00/)).toBeVisible();
+
+    if (mobile) {
+        await expect(listed(fixture.schedules.first.name)).toBeInViewport();
+    }
+
+    await expect(listed(fixture.schedules.inactive.name)).toHaveCount(0);
+    await expect(listed(fixture.schedules.no_image.name)).toHaveCount(0);
+    await expect(
+        page.getByRole('heading', { name: 'Biblioteca' }),
+    ).toBeHidden();
+    await expect(history(page)).toBeHidden();
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+    await page.screenshot({
+        path: testInfo.outputPath('instagram-in-use.png'),
+    });
+
+    await filter('Sin imagen', 'missing');
+    await expect(listed(fixture.schedules.no_image.name)).toBeVisible();
+    await expect(listed(fixture.schedules.first.name)).toHaveCount(0);
+    await section
+        .getByRole('button', {
+            name: `Asignar imagen a ${fixture.schedules.no_image.name}`,
+            exact: true,
+        })
+        .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Nombre')).toHaveValue(
+        fixture.schedules.no_image.name,
+    );
+    await page.keyboard.press('Escape');
+    await filter('Inactivas', 'inactive');
+    await expect(listed(fixture.schedules.inactive.name)).toBeVisible();
+    await filter('Todas', 'all');
+    await expect(listed(fixture.schedules.first.name)).toBeVisible();
+    await expect(listed(fixture.schedules.no_image.name)).toBeVisible();
+});
+
+test('ocultar de la vista es reversible y no desactiva la programación', async ({
+    page,
+}, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium');
+    const fixture = await openInstagram(
+        page,
+        testInfo,
+        'instagram-schedule-hide',
+    );
+    const section = schedulesPanel(page);
+    const name = fixture.schedules.first.name;
+    const row = section.getByRole('listitem').filter({ hasText: name });
+    const menu = () =>
+        row.getByRole('button', { name: `Acciones para ${name}` }).click();
+
+    await menu();
+    await page.getByRole('menuitem', { name: 'Ocultar de mi vista' }).click();
+    await expect(row).toHaveCount(0);
+    await page.reload();
+    await expect(row).toHaveCount(0);
+    await section.getByRole('button', { name: /^Todas/ }).click();
+    await expect(row).toContainText('Oculta en tu vista');
+    await expect(row.getByText('Activa', { exact: true })).toBeVisible();
+    await menu();
+    await page.getByRole('menuitem', { name: 'Volver a mostrar' }).click();
+    await section.getByRole('button', { name: /^En uso/ }).click();
+    await expect(row).toBeVisible();
+});
+
 test('operaciones de Instagram se mantienen legibles en desktop y mobile', async ({
     page,
 }, testInfo) => {
@@ -67,11 +175,13 @@ test('operaciones de Instagram se mantienen legibles en desktop y mobile', async
     await expect(
         schedules.getByText(fixture.schedules.first.name),
     ).toBeVisible();
+    await openSection(page, 'Biblioteca');
     await expect(
         page.getByRole('img', {
             name: `Vista previa de ${fixture.assets.in_use.name}`,
         }),
     ).toBeVisible();
+    await openSection(page, 'Historial');
     await expect(section.getByRole('search')).toBeVisible();
     await expect(
         section.getByLabel('Filtrar historial por estado'),
@@ -111,11 +221,13 @@ test('filtros del historial muestran errores útiles y protegen resultados ambig
     const fixture = await openInstagram(page, testInfo, 'instagram-history');
     const section = history(page);
 
+    await openSection(page, 'Historial');
     await section.getByLabel('Filtrar historial por estado').click();
     await page.getByRole('option', { name: 'Error', exact: true }).click();
     await expect(page).toHaveURL(
         (url) => url.searchParams.get('status') === 'failed',
     );
+    await page.reload();
     await expect(
         section
             .getByRole('table')
@@ -195,6 +307,7 @@ test('archivar requiere confirmación y conserva la publicación auditable', asy
     const publication = fixture.publications.archive;
     const section = history(page);
 
+    await openSection(page, 'Historial');
     await section.getByLabel('Filtrar historial por período').click();
     await page.getByRole('option', { name: 'Todo', exact: true }).click();
     await expect(page).toHaveURL(
@@ -242,6 +355,7 @@ test('una historia en uso identifica cada programación activa que bloquea', asy
     test.skip(testInfo.project.name !== 'chromium');
     const fixture = await openInstagram(page, testInfo, 'instagram-asset-use');
 
+    await openSection(page, 'Biblioteca');
     await page
         .getByRole('button', {
             name: `Acciones para ${fixture.assets.in_use.name}`,
@@ -326,6 +440,7 @@ test('crear programación acepta todos los días ISO y de martes a domingo', asy
     const fixture = await openInstagram(page, testInfo, 'instagram-weekdays');
     const section = page.locator('section[aria-labelledby="schedules-title"]');
 
+    await section.getByRole('button', { name: /^Todas/ }).click();
     const createSchedule = async (name: string, excludeMonday: boolean) => {
         await section
             .getByRole('button', { name: 'Agregar', exact: true })

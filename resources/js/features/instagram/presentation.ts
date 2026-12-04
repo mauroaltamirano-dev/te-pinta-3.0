@@ -82,6 +82,7 @@ export function describeDays(days: number[]): string {
 
 export function formatRelativeRun(
     value: string | null | undefined,
+    timeZone: string,
 ): string | null {
     if (!value) {
         return null;
@@ -93,25 +94,36 @@ export function formatRelativeRun(
         return value;
     }
 
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const target = new Date(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate(),
-    );
-    const days = Math.round((target.getTime() - today.getTime()) / 86_400_000);
+    const calendarFormat = new Intl.DateTimeFormat('es-AR', {
+        timeZone,
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+    });
+    const calendarDay = (instant: Date) => {
+        const parts = Object.fromEntries(
+            calendarFormat
+                .formatToParts(instant)
+                .map(({ type, value }) => [type, Number(value)]),
+        );
+
+        return Date.UTC(parts.year, parts.month - 1, parts.day);
+    };
+    const days = (calendarDay(date) - calendarDay(new Date())) / 86_400_000;
     const day =
         days === 0
             ? 'hoy'
             : days === 1
               ? 'mañana'
-              : new Intl.DateTimeFormat('es-AR', { weekday: 'short' }).format(
-                    date,
-                );
+              : new Intl.DateTimeFormat('es-AR', {
+                    weekday: 'short',
+                    timeZone,
+                }).format(date);
     const time = new Intl.DateTimeFormat('es-AR', {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone,
     }).format(date);
 
     return `${day} ${time}`;
