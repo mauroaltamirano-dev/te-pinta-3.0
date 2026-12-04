@@ -230,6 +230,7 @@ test('Quick Order edita el borrador, previsualiza pricing del backend y crea exa
     await page.keyboard.press('Escape');
 
     const deliveryPeriod = continuation.getByLabel('Franja');
+    await expect(deliveryPeriod).toHaveText('Noche');
     await expect(deliveryPeriod).toHaveCSS(
         'background-color',
         'rgb(247, 248, 250)',
@@ -509,7 +510,7 @@ test('descartar limpia el borrador sin persistir un pedido', async ({
     expect(orderPostCount()).toBe(0);
 });
 
-test('Pedido rápido crea un retiro pendiente sin pedir datos del cliente', async ({
+test('Pedido rápido crea un retiro pendiente y permite completarlo al elegir una franja', async ({
     page,
 }) => {
     await logIn(page);
@@ -537,6 +538,41 @@ test('Pedido rápido crea un retiro pendiente sin pedir datos del cliente', asyn
     await page.getByRole('link', { name: 'Ver pedido' }).click();
     await expect(page).toHaveURL(/\/admin\/orders\/TP-\d{6}$/);
     await expect(page.getByText('Sin cliente asociado').first()).toBeVisible();
+
+    const detailPath = new URL(page.url()).pathname;
+    await page.getByRole('link', { name: 'Editar pedido' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill('Cliente de prueba');
+    await page.getByRole('button', { name: 'Envío', exact: true }).click();
+    await page.getByLabel('Dirección de entrega').fill('Calle de prueba 123');
+
+    const period = page.getByRole('combobox', { name: 'Franja' });
+    const save = page.getByRole('button', { name: 'Guardar cambios' });
+    const periodError = 'El campo franja de entrega es obligatorio.';
+    await expect(period).toHaveText('Elegí una franja');
+    await expect(period).toHaveAttribute('aria-required', 'true');
+    await save.click();
+    await expect(page).toHaveURL(`${detailPath}/edit`);
+    await expect(
+        page.getByRole('alert').filter({ hasText: periodError }),
+    ).toBeVisible();
+    await expect(period).toHaveText('Elegí una franja');
+    await expect(period).toHaveAttribute('aria-invalid', 'true');
+    await expect(period).toHaveAccessibleDescription(periodError);
+
+    await period.click();
+    await page.getByRole('option', { name: 'Noche', exact: true }).click();
+    await expect(period).not.toHaveAttribute('aria-invalid', 'true');
+    await save.click();
+    await expect(page).toHaveURL(detailPath);
+
+    await page.getByRole('link', { name: 'Editar pedido' }).click();
+    await expect(
+        page.getByText('Cliente de prueba', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Dirección de entrega')).toHaveValue(
+        'Calle de prueba 123',
+    );
+    await expect(period).toHaveText('Noche');
 });
 
 test('Pedido rápido después de elegir Envío y volver se cotiza y se crea como retiro', async ({

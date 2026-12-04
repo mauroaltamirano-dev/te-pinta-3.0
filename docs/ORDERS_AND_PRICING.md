@@ -225,6 +225,7 @@ Orders builds every printable document in `Support/OrderDocuments.php` and emits
 - Both screens share `features/orders/hooks/use-admin-order-draft.ts` (draft state, preview sequencing, stale-response protection, submit lock), `admin-order-details-fields.tsx` and `PriceSummary`, which calls `POST /admin/orders/price-preview`.
 - **Pedido rápido** (draft panel button under "Continuar"): posts the draft with `quick: true`, no customer, schedule or address, and `delivery_type=pickup`. The order is created as `admin`, `pending_confirmation`, for today's business date with no period; its kitchen ticket prints at once (the confirmation later finds the same dedupe key and prints nothing). The result panel says it is pending. Staff complete name and period with the full edit before confirming (see Lifecycle). It is not a web order: the web order alert counts only `public_checkout`. Public checkout and the edit request reject `quick`. Closing the continuation with Envío selected returns the draft to pickup, so the draft panel total (the one "Pedido rápido" creates) never includes a delivery fee.
 - Confirmation posts to `POST /admin/orders` (`StoreAdminOrderRequest` → `CreateOrder`). Quick order receives a JSON confirmation with the backend-generated ticket; the full form receives an Inertia redirect.
+- When editing a pending quick order, choose a delivery period in **Franja** before saving. The empty selector says **Elegí una franja**, and a missing selection is reported next to the selector. No period is picked automatically.
 
 ## Change checklist
 

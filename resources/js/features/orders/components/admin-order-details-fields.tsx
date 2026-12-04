@@ -1,6 +1,7 @@
 import { es } from 'date-fns/locale';
 import { CalendarIcon, Minus, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -38,15 +39,20 @@ export function AdminOrderDetailsFields({
     addons,
     minimumDeliveryDate,
     allowCounter = false,
+    showDeliveryPeriodFeedback = false,
 }: {
     draft: AdminOrderDraft;
     customers: AdminCustomerOption[];
     addons: AdminAddonOption[];
     minimumDeliveryDate?: string | null;
+    showDeliveryPeriodFeedback?: boolean;
     /** Offers "Mostrador" (consumo en el local, without customer data) when creating a quick order. */
     allowCounter?: boolean;
 }) {
     const { form } = draft;
+    const deliveryPeriodError = showDeliveryPeriodFeedback
+        ? form.errors.delivery_period
+        : undefined;
     const [customerSearch, setCustomerSearch] = useState('');
     const filteredCustomers = useMemo(() => {
         const term = customerSearch.trim().toLocaleLowerCase('es');
@@ -343,18 +349,44 @@ export function AdminOrderDetailsFields({
                                                     | 'midday'
                                                     | 'afternoon'
                                                     | 'night',
-                                            ) =>
+                                            ) => {
                                                 form.setData(
                                                     'delivery_period',
                                                     value,
-                                                )
-                                            }
+                                                );
+
+                                                if (deliveryPeriodError) {
+                                                    form.clearErrors(
+                                                        'delivery_period',
+                                                    );
+                                                }
+                                            }}
                                         >
                                             <SelectTrigger
                                                 id="delivery-period"
+                                                aria-required={
+                                                    showDeliveryPeriodFeedback ||
+                                                    undefined
+                                                }
+                                                aria-invalid={
+                                                    deliveryPeriodError
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                aria-describedby={
+                                                    deliveryPeriodError
+                                                        ? 'delivery-period-error'
+                                                        : undefined
+                                                }
                                                 className="h-11 w-full border-admin-border !bg-admin-canvas text-admin-text-primary focus-visible:border-admin-accent focus-visible:ring-admin-accent/30"
                                             >
-                                                <SelectValue />
+                                                <SelectValue
+                                                    placeholder={
+                                                        showDeliveryPeriodFeedback
+                                                            ? 'Elegí una franja'
+                                                            : undefined
+                                                    }
+                                                />
                                             </SelectTrigger>
                                             <SelectContent className="admin-shell border-admin-border !bg-admin-surface-raised !text-admin-text-primary shadow-xl">
                                                 <SelectItem
@@ -377,6 +409,11 @@ export function AdminOrderDetailsFields({
                                                 </SelectItem>
                                             </SelectContent>
                                         </Select>
+                                        <InputError
+                                            id="delivery-period-error"
+                                            role="alert"
+                                            message={deliveryPeriodError}
+                                        />
                                     </div>
                                     <Field
                                         id="delivery-time"
