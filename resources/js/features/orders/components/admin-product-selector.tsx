@@ -2,6 +2,7 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AdminProductOption } from '../admin-order-types';
 import type { AdminOrderDraft } from '../hooks/use-admin-order-draft';
+import { AssortedDozenField } from './assorted-dozen-field';
 
 export function AdminProductSelector({
     products,
@@ -12,6 +13,9 @@ export function AdminProductSelector({
 }) {
     return (
         <div className="grid gap-3 sm:grid-cols-2">
+            <div className="col-span-full empty:hidden">
+                <AssortedDozenField {...draft.assortedDozen} />
+            </div>
             {products.map((product) => {
                 const quantity =
                     draft.form.data.items.find(

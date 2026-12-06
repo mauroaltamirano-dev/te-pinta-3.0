@@ -5,12 +5,15 @@ import type {
     AdminCreatedOrder,
     AdminCustomerOption,
     AdminOrderForm,
+    AdminProductOption,
 } from '../admin-order-types';
+import { changeAssortedSelection } from '../assorted-selection';
 import { postJson } from '../http';
 import type { PriceQuote } from '../types';
 
 const createInitialDraft = (today: string): AdminOrderForm => ({
     items: [],
+    assorted_dozens: null,
     addons: [],
     condition: 'cooked',
     customer_id: null,
@@ -37,12 +40,33 @@ interface AdminOrderDraftOptions {
 export function useAdminOrderDraft(
     customers: AdminCustomerOption[],
     today: string,
+    products: AdminProductOption[],
+    assortedDozenPrice: number,
     options: AdminOrderDraftOptions = {},
 ) {
     const initialDraft = options.initialDraft ?? createInitialDraft(today);
     const form = useForm<AdminOrderForm>(initialDraft);
+    const isEmpanada = (id: number) =>
+        products.some(
+            (product) =>
+                product.id === id && product.pricing_family === 'empanada',
+        );
+    const initialSelection =
+        initialDraft.assorted_dozens?.selection ??
+        initialDraft.items.filter((item) => isEmpanada(item.product_id));
+    const [selection, setSelection] = useState(initialSelection);
+    const assortedMax = Math.floor(
+        selection.reduce((units, line) => units + line.quantity, 0) / 12,
+    );
+    const assortedCount = form.data.assorted_dozens?.count ?? 0;
+    const setAssortedCount = (count: number) =>
+        form.setData(
+            'assorted_dozens',
+            count > 0 ? { count, selection } : null,
+        );
     const initialPreviewKey = JSON.stringify({
         items: initialDraft.items,
+        assorted_dozens: initialDraft.assorted_dozens,
         addons: initialDraft.addons,
         condition: initialDraft.condition,
         delivery_type: initialDraft.delivery_type,
@@ -67,6 +91,7 @@ export function useAdminOrderDraft(
     const preview = useMemo(
         () => ({
             items: form.data.items,
+            assorted_dozens: form.data.assorted_dozens,
             addons: form.data.addons,
             condition: form.data.condition,
             delivery_type: form.data.delivery_type,
@@ -75,6 +100,7 @@ export function useAdminOrderDraft(
         }),
         [
             form.data.items,
+            form.data.assorted_dozens,
             form.data.addons,
             form.data.condition,
             form.data.delivery_type,
@@ -145,7 +171,10 @@ export function useAdminOrderDraft(
 
     const changeProduct = (id: number, increment: number) => {
         const found = form.data.items.find((item) => item.product_id === id);
-        const quantity = Math.min(120, (found?.quantity ?? 0) + increment);
+        const quantity = Math.min(
+            120,
+            Math.max(0, (found?.quantity ?? 0) + increment),
+        );
         const items =
             quantity <= 0
                 ? form.data.items.filter((item) => item.product_id !== id)
@@ -155,7 +184,20 @@ export function useAdminOrderDraft(
                     )
                   : [...form.data.items, { product_id: id, quantity }];
 
-        form.setData('items', items);
+        const delta = quantity - (found?.quantity ?? 0);
+        const updatedSelection =
+            delta < 0 || isEmpanada(id)
+                ? changeAssortedSelection(selection, id, delta)
+                : selection;
+        setSelection(updatedSelection);
+        form.setData((data) => ({
+            ...data,
+            items,
+            assorted_dozens:
+                assortedCount > 0
+                    ? { count: assortedCount, selection: updatedSelection }
+                    : null,
+        }));
 
         if (items.length === 0) {
             previewSequence.current += 1;
@@ -166,19 +208,7 @@ export function useAdminOrderDraft(
         }
     };
 
-    const removeProduct = (id: number) => {
-        const items = form.data.items.filter((item) => item.product_id !== id);
-
-        form.setData('items', items);
-
-        if (items.length === 0) {
-            previewSequence.current += 1;
-            setQuote(null);
-            setQuotedPreviewKey('');
-            setQuoteError('');
-            setQuoteLoading(false);
-        }
-    };
+    const removeProduct = (id: number) => changeProduct(id, -120);
 
     const changeAddon = (id: number, increment: number) => {
         const found = form.data.addons.find((item) => item.addon_id === id);
@@ -295,6 +325,7 @@ export function useAdminOrderDraft(
     const discard = () => {
         previewSequence.current += 1;
         autoFilledDeliveryAddress.current = null;
+        setSelection(initialSelection);
         form.setData(initialDraft);
         form.clearErrors();
         setQuote(null);
@@ -350,6 +381,7 @@ export function useAdminOrderDraft(
             );
             setCreatedOrder(data);
             autoFilledDeliveryAddress.current = null;
+            setSelection([]);
             form.setData(createInitialDraft(today));
             form.clearErrors();
             setQuote(null);
@@ -398,6 +430,12 @@ export function useAdminOrderDraft(
         quoteError,
         paymentReady,
         changeProduct,
+        assortedDozen: {
+            count: assortedCount,
+            max: assortedMax,
+            price: assortedDozenPrice,
+            onChange: setAssortedCount,
+        },
         removeProduct,
         changeAddon,
         selectCustomer,

@@ -119,7 +119,7 @@ Each product has an explicit `pricing_family`: `empanada` or `unit`. It is never
 
 ### House assorted dozen (Docena surtida)
 
-The optional `assorted_dozen_price` setting controls this staff-only offer; a price of zero disables it. For a staff quote, `assorted_dozens` supplies the requested count and ordered selection. Each bundle uses the first 12 selected units from products with `pricing_family=empanada`. Economic edits retain and revalidate the selection; existing orders keep their saved quote when the setting changes. On a staff edit, omitting `assorted_dozens` preserves the saved selection; send explicit `null` to remove it.
+Set its fixed price in **Configuración → Docena surtida**. A price of zero disables new assortments. In staff orders and at the counter, explicitly select how many assortments were ordered. Each uses the first 12 selected units in entry order, from products with **Tipo de precio: Empanada**. Saving a new setting or making a non-economic edit does not change a saved quote. An economic edit keeps and revalidates the selection order and re-quotes at the current configured price. On a staff edit, omitting `assorted_dozens` preserves the saved selection; send explicit `null` to remove it.
 
 - With 14 empanadas and one assortment, 12 use the fixed price and 2 use ordinary pricing.
 - With 24 empanadas and one assortment, only the first 12 use the fixed price; the ordinary dozen algorithm below prices the other 12.

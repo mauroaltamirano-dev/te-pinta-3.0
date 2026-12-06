@@ -66,7 +66,9 @@ export function PriceSummary({
                                     ] ??
                                         line.format ??
                                         line.pricingMode}
-                                    {(line.name ?? line.productName)
+                                    {(line.format ?? line.pricingMode) !==
+                                        'assorted_dozen' &&
+                                    (line.name ?? line.productName)
                                         ? ` ${line.name ?? line.productName}`
                                         : ''}
                                 </p>

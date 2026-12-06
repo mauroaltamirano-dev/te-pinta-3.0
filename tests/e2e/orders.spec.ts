@@ -13,6 +13,44 @@ async function logIn(page: Page) {
     await expect(page).toHaveURL(/\/admin$/);
 }
 
+test('staff configures a fixed house assortment and selects it explicitly in an order', async ({
+    page,
+}) => {
+    await logIn(page);
+    await page.goto('/admin/settings/general');
+    await page.getByLabel('Precio fijo ($)').fill('16000');
+    const saved = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname === '/admin/settings/general' &&
+            response.request().method() === 'PUT',
+    );
+    await page.getByRole('button', { name: /Guardar.*configuraci/i }).click();
+    expect((await saved).status()).toBe(303);
+    await page.reload();
+    await expect(page.getByLabel('Precio fijo ($)')).toHaveValue('16000');
+
+    await page.goto('/admin/orders/create');
+    const field = page.getByLabel('Docenas surtidas');
+    await page
+        .getByRole('button', { name: 'Agregar media docena de Salteña' })
+        .click();
+    await expect(field).toHaveCount(0);
+    await page
+        .getByRole('button', { name: 'Agregar media docena de Salteña' })
+        .click();
+    await expect(field).toHaveValue('0');
+    await field.selectOption('1');
+    await expect(
+        page.getByText('1 × Docena surtida', { exact: true }),
+    ).toBeVisible();
+    await page.getByLabel('Nombre').fill('Cliente surtida e2e');
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page).toHaveURL(/\/admin\/orders\/TP-\d+$/);
+    await expect(
+        page.getByText('1 × Docena surtida', { exact: true }),
+    ).toBeVisible();
+});
+
 async function captureCopiedOrderDetail(page: Page) {
     await page.evaluate(() => {
         const target = window as Window & { copiedOrderDetail?: string };

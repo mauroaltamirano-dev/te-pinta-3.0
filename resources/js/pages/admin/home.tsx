@@ -14,8 +14,14 @@ export default function AdminHome({
     customers,
     addons,
     today,
+    assorted_dozen_price,
 }: AdminOrderOptions) {
-    const draft = useAdminOrderDraft(customers, today);
+    const draft = useAdminOrderDraft(
+        customers,
+        today,
+        products,
+        assorted_dozen_price,
+    );
     const [continuationOpen, setContinuationOpen] = useState(false);
     const [mobileCartOpen, setMobileCartOpen] = useState(false);
     const totalUnits = draft.form.data.items.reduce(

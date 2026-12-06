@@ -38,13 +38,20 @@ export default function EditOrder({
     customers,
     addons,
     today,
+    assorted_dozen_price,
 }: EditOrderProps) {
-    const draft = useAdminOrderDraft(customers, today, {
-        initialDraft: order.draft,
-        initialQuote: order.original_quote,
-        submitUrl: `/admin/orders/${order.id}`,
-        submitMethod: 'put',
-    });
+    const draft = useAdminOrderDraft(
+        customers,
+        today,
+        products,
+        assorted_dozen_price,
+        {
+            initialDraft: order.draft,
+            initialQuote: order.original_quote,
+            submitUrl: `/admin/orders/${order.id}`,
+            submitMethod: 'put',
+        },
+    );
     const allowNextVisit = useUnsavedChangesWarning(
         draft.form.isDirty && !draft.form.processing,
     );
