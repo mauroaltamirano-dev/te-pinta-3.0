@@ -117,6 +117,17 @@ Retired inputs (rows kept, never read): `order_settings.combined_dozen_cooked_pr
 
 Each product has an explicit `pricing_family`: `empanada` or `unit`. It is never inferred from category, slug or name. `unit` products are priced `quantity × unit_price` with no grouping and no raw discount.
 
+### House assorted dozen (Docena surtida)
+
+The optional `assorted_dozen_price` setting controls this staff-only offer; a price of zero disables it. For a staff quote, `assorted_dozens` supplies the requested count and ordered selection. Each bundle uses the first 12 selected units from products with `pricing_family=empanada`. Economic edits retain and revalidate the selection; existing orders keep their saved quote when the setting changes. On a staff edit, omitting `assorted_dozens` preserves the saved selection; send explicit `null` to remove it.
+
+- With 14 empanadas and one assortment, 12 use the fixed price and 2 use ordinary pricing.
+- With 24 empanadas and one assortment, only the first 12 use the fixed price; the ordinary dozen algorithm below prices the other 12.
+- Unit products (including pizzas and drinks), add-ons, and delivery are priced separately. The fixed line price is the same for cooked and raw; ordinary discounts and final order rounding still apply.
+- Public checkout and table rounds cannot request this offer.
+
+Pricing stores an `assorted_dozen` snapshot line per bundle with its composition and fixed price, and stores the staff selection on the order. This is distinct from the automatically priced `combined_dozen` below.
+
 ### Dozen algorithm (empanada products)
 
 1. Per flavor, every 12 units are one `dozen` line at `D` (or `D_raw`).
@@ -161,7 +172,7 @@ The percentage discount is kept exact (numerator over 1200) until the single rou
 | Version | Orders | Rules |
 | --- | --- | --- |
 | 1 | Created before fixed dozen pricing | Original columns only; their constraints are kept verbatim and nothing is recalculated. |
-| 2 | Every new quote (`PersistOrderQuote`) | Whole-peso lines whose exact numerators are 12 × the pesos (`applied/cooked/raw_discount_exact_numerator_12`, surcharge 0); order numerators for products, discount (over 1200), pre-round net and rounding adjustment. Database checks (`2026_10_19_000000_activate_fixed_dozen_pricing`, widened by `2026_10_22_000100_allow_combined_dozen_snapshots`) accept `unit`/`dozen` lines with a product or `combined_dozen` lines without a product of quantity 1 and 12 units, and `total = net + adjustment`. |
+| 2 | Every new quote (`PersistOrderQuote`) | Whole-peso lines whose exact numerators are 12 × the pesos (`applied/cooked/raw_discount_exact_numerator_12`, surcharge 0); order numerators for products, discount (over 1200), pre-round net and rounding adjustment. Database checks (`2026_10_19_000000_activate_fixed_dozen_pricing`, widened by `2026_10_22_000100_allow_combined_dozen_snapshots`) accept `unit`/`dozen` lines with a product or `combined_dozen` lines without a product of quantity 1 and 12 units, `assorted_dozen` lines with the same shape, and `total = net + adjustment`. |
 
 Rollback of the fixed-dozen migration refuses once version-2 history exists; rollback of the combined-dozen widening refuses once a version-2 combined dozen exists. Neither rewrites prices.
 

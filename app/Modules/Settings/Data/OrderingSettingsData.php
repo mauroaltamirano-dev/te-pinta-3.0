@@ -17,6 +17,7 @@ final readonly class OrderingSettingsData
         public int $rawDiscountPercent,
         public array $addons,
         public ?int $combinedHalfDozenSurcharge = null,
+        public ?int $assortedDozenPrice = null,
     ) {}
 
     public static function fromRequest(FormRequest $request): self
@@ -27,6 +28,7 @@ final readonly class OrderingSettingsData
             combinedHalfDozenSurcharge: $request->has('combined_half_dozen_surcharge') ? $request->integer('combined_half_dozen_surcharge') : null,
             empanadaUnitSurchargePercent: $request->integer('empanada_unit_surcharge_percent'),
             combinedDozenDiscountPercent: $request->integer('combined_dozen_discount_percent'),
+            assortedDozenPrice: $request->has('assorted_dozen_price') ? $request->integer('assorted_dozen_price') : null,
             deliveryFee: $request->integer('delivery_fee'),
             whatsappOrderPhone: trim($request->string('whatsapp_order_phone')->toString()),
             rawDiscountPercent: $request->integer('raw_discount_percent'),

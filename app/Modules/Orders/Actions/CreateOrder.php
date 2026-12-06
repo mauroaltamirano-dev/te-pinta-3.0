@@ -58,6 +58,7 @@ final readonly class CreateOrder
                     $data->deliveryType,
                     $data->discountType,
                     $data->discountValue,
+                    $data->assortedDozens,
                 );
                 $payment = $this->payments->forTotal($quote->total, $data->paymentStatus, $data->paymentMethod);
 
@@ -76,6 +77,7 @@ final readonly class CreateOrder
                     'delivery_time' => $data->deliveryTime,
                     'delivery_address_snapshot' => $data->deliveryType->value === 'delivery' ? $data->deliveryAddress : null,
                     'notes' => $data->notes,
+                    'assorted_dozens' => $data->assortedDozens?->toArray(),
                     ...$this->quotes->totals($quote),
                     'public_checkout_idempotency_hash' => $idempotencyHash,
                     'public_checkout_fingerprint' => $fingerprint,

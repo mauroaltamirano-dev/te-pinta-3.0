@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $customer_id
  * @property string|null $customer_name_snapshot
  * @property CarbonImmutable|null $delivery_date
+ * @property array{count: int, selection: list<array{product_id: int, quantity: int}>}|null $assorted_dozens
  * @property int $edit_version
  * @property int|numeric-string $total
  * @property int|numeric-string|null $items_base_subtotal
@@ -63,6 +64,7 @@ final class Order extends Model implements PublicIdentifier
         'delivery_time',
         'delivery_address_snapshot',
         'notes',
+        'assorted_dozens',
         'items_base_subtotal',
         'cooking_surcharge',
         'items_cooked_subtotal',
@@ -91,6 +93,7 @@ final class Order extends Model implements PublicIdentifier
     {
         return [
             'source' => OrderSource::class,
+            'assorted_dozens' => 'array',
             'status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
             'payment_method' => PaymentMethod::class,

@@ -4,6 +4,7 @@ namespace App\Modules\Orders\Pricing;
 
 use App\Core\Contracts\ProductPriceProvider;
 use App\Core\Data\SellableProductPrice;
+use App\Modules\Orders\Data\AssortedDozens;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\DiscountType;
 use App\Modules\Orders\Enums\OrderCondition;
@@ -27,6 +28,7 @@ final readonly class OrderPricingEngine
         DeliveryType $deliveryType = DeliveryType::Pickup,
         ?DiscountType $discountType = null,
         ?int $discountValue = null,
+        ?AssortedDozens $assortedDozens = null,
     ): OrderPriceQuote {
         $quantities = [];
 
@@ -57,7 +59,7 @@ final readonly class OrderPricingEngine
             throw ValidationException::withMessages(['items' => 'Todos los productos deben estar disponibles.']);
         }
 
-        $lines = [];
+        $lines = $assortedDozens === null ? [] : $this->assortedDozenLines($assortedDozens, $products, $quantities);
         $combinedLines = [];
 
         // Every 12 units of one flavor sell at its dozen price. Empanada remainders then fill combined
@@ -121,6 +123,56 @@ final readonly class OrderPricingEngine
             netPreRoundExactNumerator1200: $totals->netNumerator1200,
             roundingAdjustmentNumerator1200: $totals->roundingAdjustmentNumerator1200,
         );
+    }
+
+    /**
+     * @param  array<int, SellableProductPrice>  $products
+     * @param  array<int, int>  $quantities
+     * @return list<PricingLine>
+     */
+    private function assortedDozenLines(AssortedDozens $draft, array $products, array &$quantities): array
+    {
+        $price = OrderSetting::assortedDozenPrice();
+        if ($price === null || $price <= 0) {
+            throw ValidationException::withMessages(['assorted_dozens' => 'Configurá el precio de la docena surtida antes de agregarla.']);
+        }
+
+        $available = $quantities;
+        $parts = [];
+        $remaining = $draft->count * 12;
+        foreach ($draft->selection as ['product_id' => $id, 'quantity' => $quantity]) {
+            if (($products[$id]->pricingFamily ?? null) !== 'empanada' || $quantity > $available[$id]) {
+                throw ValidationException::withMessages(['assorted_dozens' => 'La surtida solo admite empanadas seleccionadas en este pedido.']);
+            }
+            $available[$id] -= $quantity;
+
+            $selected = min($remaining, $quantity);
+            while ($selected > 0) {
+                $index = intdiv($draft->count * 12 - $remaining, 12);
+                $take = min($selected, ($remaining - 1) % 12 + 1);
+                $parts[$index][$id] = ($parts[$index][$id] ?? 0) + $take;
+                $quantities[$id] -= $take;
+                $remaining -= $take;
+                $selected -= $take;
+            }
+        }
+        if ($remaining !== 0 || $draft->count < 1) {
+            throw ValidationException::withMessages(['assorted_dozens' => 'Seleccioná 12 empanadas por cada docena surtida.']);
+        }
+
+        return array_map(function (array $dozen) use ($products, $price): PricingLine {
+            $composition = [];
+            foreach ($dozen as $id => $quantity) {
+                $composition[] = ['product_id' => $id, 'product_name' => $products[$id]->name, 'quantity' => $quantity];
+            }
+
+            return new PricingLine(
+                pricingMode: 'assorted_dozen', quantity: 1, unitsCount: 12,
+                unitPrice: $price, lineTotal: $price, cookedUnitPrice: $price, cookedLineTotal: $price,
+                rawDiscount: 0, regularPriceTotal: $price, savings: 0,
+                productName: 'Docena surtida', composition: $composition,
+            );
+        }, array_values($parts));
     }
 
     private function productLine(

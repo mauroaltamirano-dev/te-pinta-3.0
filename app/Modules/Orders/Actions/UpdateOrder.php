@@ -2,6 +2,7 @@
 
 namespace App\Modules\Orders\Actions;
 
+use App\Modules\Orders\Data\AssortedDozens;
 use App\Modules\Orders\Data\OrderCheckoutData;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\OrderSource;
@@ -10,6 +11,7 @@ use App\Modules\Orders\Enums\PaymentMethod;
 use App\Modules\Orders\Enums\PaymentStatus;
 use App\Modules\Orders\Events\OrderPaymentConfirmed;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\TableSession;
 use App\Modules\Orders\Pricing\OrderPricingEngine;
 use App\Modules\Orders\Support\OpenTableOrders;
 use App\Modules\Orders\Support\OrderBusinessDate;
@@ -61,12 +63,22 @@ final readonly class UpdateOrder
             $oldAddons = $this->formOptions->addonQuantities($locked);
             $newItems = $this->canonicalSelections($data->items, 'product_id');
             $newAddons = $this->canonicalSelections($data->addons, 'addon_id');
+            // Omission keeps the saved selection; explicit null removes it.
+            $assortedDozens = $data->assortedDozens
+                ?? ($data->removeAssortedDozens ? null : AssortedDozens::fromArray($locked->assorted_dozens));
+            $assortmentChanged = $locked->assorted_dozens !== $assortedDozens?->toArray();
             $economicChange = $oldItems !== $newItems
+                || $assortmentChanged
                 || $oldAddons !== $newAddons
                 || $locked->condition !== $data->condition
                 || $locked->delivery_type !== $data->deliveryType
                 || $locked->discount_type !== $data->discountType
                 || $locked->discount_value !== $data->discountValue;
+            if ($economicChange && ($assortedDozens !== null || $locked->assorted_dozens !== null)
+                && $locked->delivery_type === DeliveryType::DineIn
+                && TableSession::query()->where('order_id', $locked->id)->exists()) {
+                throw ValidationException::withMessages(['assorted_dozens' => 'La surtida de una mesa solo se puede cargar al abrirla.']);
+            }
             if ($economicChange && $this->fulfillment->hasEvidence($locked->id)) {
                 throw ValidationException::withMessages(['items' => 'El pedido ya descontó inventario al entregarse, así que no se pueden cambiar productos, precios ni descuentos. Si necesitás corregirlo, cancelalo y creá un pedido nuevo.']);
             }
@@ -84,11 +96,12 @@ final readonly class UpdateOrder
                     $data->deliveryType,
                     $data->discountType,
                     $data->discountValue,
+                    $assortedDozens,
                 )
                 : null;
             $paymentTotal = $economicChange ? $quote->total : $beforeTotal;
             $payment = $this->payments->forTotal($paymentTotal, $data->paymentStatus, $data->paymentMethod);
-            $changedFields = $this->changedFields($locked, $data, $status, $payment['status'], $payment['method'], $oldItems, $newItems, $oldAddons, $newAddons);
+            $changedFields = $this->changedFields($locked, $data, $status, $payment['status'], $payment['method'], $oldItems, $newItems, $oldAddons, $newAddons, $assortmentChanged);
 
             $customerAttributes = [];
             if ($data->customerId !== $locked->customer_id || ($locked->customer_id === null && ($data->customerName !== $locked->customer_name_snapshot || $data->customerPhone !== $locked->customer_phone_snapshot))) {
@@ -119,7 +132,7 @@ final readonly class UpdateOrder
                 // Current sellability is deliberately revalidated here. Historical unavailable
                 // selections can survive only while the economic selection remains unchanged.
                 assert($quote !== null);
-                $attributes = [...$attributes, ...$this->quotes->totals($quote)];
+                $attributes = [...$attributes, ...$this->quotes->totals($quote), 'assorted_dozens' => $assortedDozens?->toArray()];
                 $locked->update($attributes);
                 $this->quotes->execute($locked, $quote, true);
             } else {
@@ -185,13 +198,14 @@ final readonly class UpdateOrder
      * @param  array<int, int>  $newAddons
      * @return array<int, string>
      */
-    private function changedFields(Order $order, OrderCheckoutData $data, OrderStatus $status, PaymentStatus $paymentStatus, ?PaymentMethod $paymentMethod, array $oldItems, array $newItems, array $oldAddons, array $newAddons): array
+    private function changedFields(Order $order, OrderCheckoutData $data, OrderStatus $status, PaymentStatus $paymentStatus, ?PaymentMethod $paymentMethod, array $oldItems, array $newItems, array $oldAddons, array $newAddons, bool $assortmentChanged): array
     {
         $changes = [];
         $comparisons = [
             'customer' => $order->customer_id !== $data->customerId
                 || ($order->customer_id === null && ($order->customer_name_snapshot !== $data->customerName || $order->customer_phone_snapshot !== $data->customerPhone)),
             'items' => $oldItems !== $newItems,
+            'assorted_dozens' => $assortmentChanged,
             'addons' => $oldAddons !== $newAddons,
             'condition' => $order->condition !== $data->condition,
             'delivery_type' => $order->delivery_type !== $data->deliveryType,

@@ -28,6 +28,7 @@ final class OrderSummaryFormatter
                 'unit' => "{$item->quantity} × {$item->product_name}",
                 'half_dozen' => "{$item->quantity} × ".($item->quantity === 1 ? 'Media docena' : 'Medias docenas')." de {$item->product_name}",
                 'dozen' => "{$item->quantity} × ".($item->quantity === 1 ? 'Docena' : 'Docenas')." de {$item->product_name}",
+                'assorted_dozen' => "{$item->quantity} × Docena surtida",
                 default => "{$item->quantity} × ".($item->quantity === 1 ? 'Docena combinada' : 'Docenas combinadas'),
             };
             $lines[] = "• {$label}";
@@ -74,6 +75,7 @@ final class OrderSummaryFormatter
                 'unit' => $this->quantityLabel($item->quantity, 'unidad', 'unidades')." de {$item->product_name}",
                 'half_dozen' => $this->quantityLabel($item->quantity, 'media docena', 'medias docenas')." de {$item->product_name}",
                 'dozen' => $this->quantityLabel($item->quantity, 'docena', 'docenas')." de {$item->product_name}",
+                'assorted_dozen' => $this->quantityLabel($item->quantity, 'docena surtida', 'docenas surtidas'),
                 default => $this->quantityLabel($item->quantity, 'docena combinada', 'docenas combinadas'),
             };
             $lines[] = $label;

@@ -26,6 +26,11 @@ final class OrderSetting extends Model
         return (int) $value;
     }
 
+    public static function assortedDozenPrice(): ?int
+    {
+        return self::query()->where('key', OrderSettingKey::AssortedDozenPrice->value)->value('integer_value');
+    }
+
     public static function string(OrderSettingKey $key): string
     {
         $value = self::query()->where('key', $key->value)->value('string_value');
