@@ -27,6 +27,9 @@ final class UpdateOrderingSettings
             $this->updateSurchargePercent($data->empanadaUnitSurchargePercent);
             $this->updateIntegerSetting(OrderSettingKey::CombinedDozenDiscountPercent, $data->combinedDozenDiscountPercent);
             $this->updateIntegerSetting(OrderSettingKey::DeliveryFee, $data->deliveryFee);
+            if ($data->assortedDozenPrice !== null) {
+                $this->updateIntegerSetting(OrderSettingKey::AssortedDozenPrice, $data->assortedDozenPrice);
+            }
 
             OrderSetting::query()->updateOrCreate(
                 ['key' => OrderSettingKey::WhatsappOrderPhone->value],

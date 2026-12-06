@@ -3,8 +3,11 @@
 namespace App\Modules\Orders\Actions;
 
 use App\Modules\Customers\Models\Customer;
+use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAddon;
+use App\Modules\Orders\Models\OrderSetting;
+use App\Modules\Orders\Models\TableSession;
 use App\Modules\Orders\Support\OrderBusinessDate;
 use App\Modules\Products\Models\Category;
 use App\Modules\Products\Models\Product;
@@ -15,13 +18,16 @@ final class BuildAdminOrderFormOptions
 {
     public function __construct(private readonly OrderBusinessDate $businessDate) {}
 
-    /** @return array{products: array<int, array<string, mixed>>, customers: mixed, addons: mixed, today: string} */
+    /** @return array{products: array<int, array<string, mixed>>, customers: mixed, addons: mixed, today: string, assorted_dozen_price: int} */
     public function execute(?Order $historicalOrder = null): array
     {
         return [
             ...$this->catalog($historicalOrder),
             'customers' => Customer::query()->orderBy('name')->get(['id', 'name', 'phone', 'address']),
             'today' => $this->businessDate->todayString(),
+            'assorted_dozen_price' => $historicalOrder?->delivery_type === DeliveryType::DineIn
+                && TableSession::query()->where('order_id', $historicalOrder->id)->exists()
+                ? 0 : (OrderSetting::assortedDozenPrice() ?? 0),
         ];
     }
 

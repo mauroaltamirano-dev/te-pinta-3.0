@@ -42,6 +42,8 @@ final readonly class OrderCheckoutData
         public ?string $idempotencyKey = null,
         /** "Pedido rápido": an admin pickup for today without customer or period, awaiting confirmation. */
         public bool $quick = false,
+        public ?AssortedDozens $assortedDozens = null,
+        public bool $removeAssortedDozens = false,
     ) {}
 
     /** @param array<int, array{product_id: int, quantity: int}>|null $resolvedItems
@@ -60,6 +62,7 @@ final readonly class OrderCheckoutData
         $customerPhone = $selectedCustomer !== null ? $selectedCustomer->phone : $request->validated('customer.phone');
         $customerPhoneNormalized = $selectedCustomer !== null ? $selectedCustomer->phone_normalized : $request->validated('customer.phone_normalized');
         $customerAddress = $selectedCustomer !== null ? $selectedCustomer->address : $request->validated('customer.address');
+        $assortedDozens = $public ? null : $request->validated('assorted_dozens');
 
         return new self(
             items: $resolvedItems ?? $request->validated('items'),
@@ -82,6 +85,9 @@ final readonly class OrderCheckoutData
             discountValue: $public ? null : $request->validated('discount_value'),
             idempotencyKey: $public ? $request->validated('idempotency_key') : null,
             quick: $quick,
+            assortedDozens: AssortedDozens::fromArray($assortedDozens),
+            removeAssortedDozens: ! $public && $assortedDozens === null
+                && array_key_exists('assorted_dozens', $request->validated()),
         );
     }
 
@@ -139,7 +145,8 @@ final readonly class OrderCheckoutData
     public function fingerprint(): string
     {
         $payload = get_object_vars($this);
-        unset($payload['idempotencyKey']);
+        // Preserve the fingerprint of public checkout requests submitted before assorted dozens.
+        unset($payload['idempotencyKey'], $payload['assortedDozens'], $payload['removeAssortedDozens']);
 
         return hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
     }

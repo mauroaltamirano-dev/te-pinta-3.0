@@ -2,6 +2,7 @@
 
 namespace App\Modules\Orders\Http\Requests;
 
+use App\Modules\Orders\Data\AssortedDozens;
 use App\Modules\Orders\Enums\TableRoundKind;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,6 +19,7 @@ final class StoreTableRoundRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...AssortedDozens::rules(),
             'expected_session_id' => ['nullable', 'integer'],
             'kind' => ['required', Rule::enum(TableRoundKind::class)],
             'items' => ['sometimes', 'array', 'max:60'],

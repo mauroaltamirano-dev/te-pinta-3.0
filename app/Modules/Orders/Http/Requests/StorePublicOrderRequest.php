@@ -20,6 +20,7 @@ final class StorePublicOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'assorted_dozens' => ['prohibited'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:product_slug,quantity'],
             'items.*.product_slug' => ['required', 'string', 'distinct', 'max:160'],

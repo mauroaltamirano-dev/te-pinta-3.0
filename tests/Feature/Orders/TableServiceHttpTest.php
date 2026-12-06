@@ -133,6 +133,101 @@ final class TableServiceHttpTest extends TestCase
         $this->assertSame(2, PrintJob::query()->where('kind', 'kitchen_ticket')->count());
     }
 
+    public function test_the_assortment_only_opens_in_the_first_round_and_keeps_its_price(): void
+    {
+        DB::table('order_settings')->insert([
+            'restaurant_id' => DB::table('restaurants')->value('id'),
+            'key' => 'assorted_dozen_price', 'integer_value' => 16000,
+        ]);
+        $open = fn (int $quantity): array => [['product_id' => $this->salteña->id, 'quantity' => $quantity]];
+        $url = route('admin.tables.rounds.store', $this->table);
+        $opening = [
+            'kind' => 'order', 'round_key' => (string) Str::uuid(), 'items' => $open(24),
+            'assorted_dozens' => ['count' => 2, 'selection' => $open(24)],
+        ];
+        $this->actingAs($this->waiter)->post($url, $opening)->assertSessionHasNoErrors()->assertRedirect();
+        $session = TableSession::query()->sole();
+        $this->post($url, [...$opening, 'expected_session_id' => $session->id])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(1, $session->rounds()->count());
+        $this->assertSame(32000, $session->order->total);
+        DB::table('order_settings')->where('key', 'assorted_dozen_price')->update(['integer_value' => 19000]);
+        $this->round($this->waiter, $this->table, [$this->beer->id => 1], session: $session->id)
+            ->assertSessionHasNoErrors();
+        $this->assertSame(36000, $session->order->fresh()->total);
+        $this->assertSame(2, $session->order->items()->where('pricing_mode', 'assorted_dozen')->count());
+
+        $this->round($this->waiter, $this->table, [$this->salteña->id => 1], session: $session->id, kind: 'void')
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1, $session->order->items()->where('pricing_mode', 'assorted_dozen')->count());
+        $this->assertSame(['count' => 1, 'selection' => $open(12)], $session->order->fresh()->assorted_dozens);
+
+        $this->round($this->waiter, $this->table, [$this->salteña->id => 12], session: $session->id, kind: 'void')
+            ->assertSessionHasNoErrors();
+        $this->assertSame(0, $session->order->items()->where('pricing_mode', 'assorted_dozen')->count());
+        $this->assertNull($session->order->fresh()->assorted_dozens);
+
+        $other = $this->addTable('M2');
+        $this->round($this->waiter, $other, [$this->salteña->id => 4])->assertSessionHasNoErrors();
+        $otherSession = TableSession::query()->where('dining_table_id', $other->id)->sole();
+        $before = $otherSession->order->total;
+        $this->post(route('admin.tables.rounds.store', $other), [
+            'expected_session_id' => $otherSession->id, 'kind' => 'order', 'round_key' => (string) Str::uuid(),
+            'items' => $open(8), 'assorted_dozens' => ['count' => 1, 'selection' => $open(8)],
+        ])->assertSessionHasErrors('assorted_dozens');
+        $this->assertSame(1, $otherSession->rounds()->count());
+        $this->assertSame($before, $otherSession->order->fresh()->total);
+        $this->round($this->waiter, $other, [$this->salteña->id => 8], session: $otherSession->id)
+            ->assertSessionHasNoErrors();
+        $this->assertSame(18000, $otherSession->order->fresh()->total);
+    }
+
+    public function test_a_void_breaks_only_the_assortment_needed_to_cover_the_removed_flavors(): void
+    {
+        DB::table('order_settings')->insert([
+            'restaurant_id' => DB::table('restaurants')->value('id'),
+            'key' => 'assorted_dozen_price', 'integer_value' => 16000,
+        ]);
+        $a = $this->salteña->id;
+        [$b, $c, $d] = array_map($this->addEmpanada(...), ['Chicken', 'Ham', 'Cheese']);
+        $line = fn (int $id, int $quantity = 6): array => ['product_id' => $id, 'quantity' => $quantity];
+        $this->actingAs($this->waiter)->post(route('admin.tables.rounds.store', $this->table), [
+            'kind' => 'order', 'round_key' => (string) Str::uuid(), 'items' => [$line($a, 12), $line($b, 12), $line($c), $line($d)],
+            'assorted_dozens' => ['count' => 3, 'selection' => [$line($a), $line($b), $line($a), $line($c), $line($b), $line($d)]],
+        ])->assertSessionHasNoErrors();
+        $session = TableSession::query()->sole();
+        $this->assertSame(48000, $session->order->total);
+        $this->round($this->waiter, $this->table, [$a => 6, $b => 6], session: $session->id, kind: 'void')->assertSessionHasNoErrors();
+        $this->assertSame(32000, $session->order->fresh()->total);
+        $this->assertSame(['count' => 2, 'selection' => [$line($a), $line($c), $line($b), $line($d)]], $session->order->fresh()->assorted_dozens);
+    }
+
+    public function test_a_large_void_removes_all_affected_assortments_without_rejecting_the_round(): void
+    {
+        DB::table('order_settings')->insert([
+            'restaurant_id' => DB::table('restaurants')->value('id'),
+            'key' => 'assorted_dozen_price', 'integer_value' => 16000,
+        ]);
+        $a = $this->salteña->id;
+        [$b, $c] = array_map($this->addEmpanada(...), ['Chicken', 'Ham']);
+        $line = fn (int $id, int $quantity): array => ['product_id' => $id, 'quantity' => $quantity];
+        $selection = [...array_merge(...array_fill(0, 16, [$line($a, 6), $line($b, 6)])), $line($c, 12)];
+        $this->actingAs($this->waiter)->post(route('admin.tables.rounds.store', $this->table), [
+            'kind' => 'order', 'round_key' => (string) Str::uuid(), 'items' => [$line($a, 96), $line($b, 96), $line($c, 12)],
+            'assorted_dozens' => ['count' => 17, 'selection' => $selection],
+        ])->assertSessionHasNoErrors();
+        $session = TableSession::query()->sole();
+        $this->assertSame(272000, $session->order->total);
+
+        $this->round($this->waiter, $this->table, [$a => 96, $c => 12], session: $session->id, kind: 'void')
+            ->assertSessionHasNoErrors();
+        $this->assertSame(2, $session->rounds()->count());
+        $order = $session->order->fresh();
+        $this->assertSame(144000, $order->total);
+        $this->assertNull($order->assorted_dozens);
+        $this->assertSame(0, $order->items()->where('pricing_mode', 'assorted_dozen')->count());
+    }
+
     public function test_another_waiter_cannot_act_on_the_table_but_a_cashier_adds_a_marked_round(): void
     {
         $this->round($this->waiter, $this->table, [$this->salteña->id => 6]);
@@ -237,6 +332,14 @@ final class TableServiceHttpTest extends TestCase
 
         $this->actingAs($kitchen)->get(route('admin.tables.index'))->assertForbidden();
         $this->round($kitchen, $this->table, [$this->beer->id => 1])->assertForbidden();
+    }
+
+    private function addEmpanada(string $flavor): int
+    {
+        $product = $this->salteña->replicate()->fill(['name' => $flavor, 'slug' => strtolower($flavor)]);
+        $product->save();
+
+        return $product->id;
     }
 
     private function addTable(string $code, bool $active = true): DiningTable

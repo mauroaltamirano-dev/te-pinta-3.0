@@ -14,8 +14,14 @@ export default function CreateOrder({
     customers,
     addons,
     today,
+    assorted_dozen_price,
 }: AdminOrderOptions) {
-    const draft = useAdminOrderDraft(customers, today);
+    const draft = useAdminOrderDraft(
+        customers,
+        today,
+        products,
+        assorted_dozen_price,
+    );
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         draft.submitFullOrder();

@@ -160,6 +160,21 @@ final class OrderingSettingsManagementTest extends TestCase
         ]);
     }
 
+    public function test_assorted_dozen_price_is_configurable_and_omitting_it_preserves_the_setting(): void
+    {
+        $url = route('admin.settings.general.update');
+        $payload = $this->validPayload();
+        $this->actingAs(User::factory()->administrator()->create())
+            ->put($url, [...$payload, 'assorted_dozen_price' => 19000])
+            ->assertSessionHasNoErrors();
+        $this->put($url, $payload)->assertSessionHasNoErrors();
+        $this->assertSame(19000, OrderSetting::assortedDozenPrice());
+        $this->put($url, [...$payload, 'assorted_dozen_price' => -1])->assertSessionHasErrors('assorted_dozen_price');
+        $this->assertSame(19000, OrderSetting::assortedDozenPrice());
+        $this->put($url, [...$payload, 'assorted_dozen_price' => 0])->assertSessionHasNoErrors();
+        $this->assertSame(0, OrderSetting::assortedDozenPrice());
+    }
+
     public function test_combined_dozen_discount_percentage_is_saved(): void
     {
         $payload = $this->validPayload();

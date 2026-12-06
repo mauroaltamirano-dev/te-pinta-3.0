@@ -30,6 +30,7 @@ final readonly class BuildAdminOrderEditData
             'closed' => $order->status->isClosed(),
             'closed_edit_required' => $order->status->isClosed() && ! $closedEditGranted,
             'draft' => [
+                'assorted_dozens' => $order->assorted_dozens,
                 'items' => collect($items)->map(fn (int $quantity, int $id): array => ['product_id' => $id, 'quantity' => $quantity])->values()->all(),
                 'addons' => collect($addons)->map(fn (int $quantity, int $id): array => ['addon_id' => $id, 'quantity' => $quantity])->values()->all(),
                 'condition' => $order->condition->value,

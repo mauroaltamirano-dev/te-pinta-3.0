@@ -191,7 +191,8 @@ export function OrderDetailContent({
                                     {item.quantity} ×{' '}
                                     {pricingModeLabels[item.pricing_mode] ??
                                         item.pricing_mode}
-                                    {item.product_name
+                                    {item.pricing_mode !== 'assorted_dozen' &&
+                                    item.product_name
                                         ? ` · ${item.product_name}`
                                         : ''}
                                 </p>

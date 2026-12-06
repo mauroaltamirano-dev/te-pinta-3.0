@@ -4,6 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { AdminProductOption } from '../admin-order-types';
 import type { AdminOrderDraft } from '../hooks/use-admin-order-draft';
+import { AssortedDozenField } from './assorted-dozen-field';
 import { PriceSummary } from './price-summary';
 
 export function QuickOrderDraftPanel({
@@ -139,6 +140,7 @@ export function QuickOrderDraftPanel({
                     </ul>
                 )}
 
+                <AssortedDozenField {...draft.assortedDozen} />
                 <div className="mt-5">
                     <PriceSummary
                         quote={draft.quote}

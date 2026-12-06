@@ -8,6 +8,7 @@ use App\Modules\Orders\Enums\OrderCondition;
 use App\Modules\Orders\Enums\OrderSettingKey;
 use App\Modules\Orders\Enums\PricingMode;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderAddon;
 use App\Modules\Orders\Models\OrderSetting;
 use App\Modules\Orders\Pricing\OrderPricingEngine;
 use App\Modules\Orders\Pricing\PricingLine;
@@ -209,6 +210,100 @@ final class CombinedDozenPricingTest extends TestCase
             [$this->flavors['dulce']->id, 'Dulce', 6],
             [$this->flavors['salteña']->id, 'Salteña', 3],
         ], $item->compositions->sortBy('id')->map(fn ($part): array => [(int) $part->product_id, $part->product_name, (int) $part->quantity])->values()->all());
+    }
+
+    public function test_fixed_assortment_prices_the_first_selected_twelve_and_leaves_other_charges_unchanged(): void
+    {
+        $this->configureAssortedDozen();
+        OrderSetting::query()->where('key', 'delivery_fee')->update(['integer_value' => 700]);
+        $soda = Product::query()->create([
+            'category_id' => $this->category->id, 'name' => 'Soda', 'slug' => 'soda', 'pricing_family' => 'unit',
+            'unit_price' => 1500, 'half_dozen_price' => 1500, 'dozen_price' => 1500, 'is_available' => true,
+        ]);
+        $addon = OrderAddon::query()->create(['name' => 'Salsa', 'slug' => 'salsa', 'price' => 500, 'is_available' => true, 'sort_order' => 0]);
+        $payload = $this->payload(['dulce' => 7, 'jyq' => 7], 'cooked');
+        $payload['delivery_type'] = 'delivery';
+        $payload['delivery_address'] = 'Calle 123';
+        $payload['items'][] = ['product_id' => $soda->id, 'quantity' => 1];
+        $payload['addons'] = [['addon_id' => $addon->id, 'quantity' => 1]];
+        $payload['assorted_dozens'] = ['count' => 1, 'selection' => [
+            ['product_id' => $this->flavors['jyq']->id, 'quantity' => 6],
+            ['product_id' => $this->flavors['dulce']->id, 'quantity' => 7],
+            ['product_id' => $this->flavors['jyq']->id, 'quantity' => 1],
+        ]];
+
+        $this->actingAs(User::factory()->administrator()->create())
+            ->postJson(route('admin.orders.price-preview'), $payload)->assertOk()
+            ->assertJsonPath('data.products_subtotal', 22900)->assertJsonPath('data.addons_subtotal', 500)
+            ->assertJsonPath('data.shipping_fee', 700)->assertJsonPath('data.total', 24100);
+        $this->post(route('admin.orders.store'), $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $order = Order::query()->sole();
+        $assorted = $order->items()->where('pricing_mode', 'assorted_dozen')->with('compositions')->sole();
+        $this->assertSame(17000, $assorted->line_total);
+        $this->assertSame(24100, $order->total);
+        $this->assertSame([
+            $this->flavors['dulce']->id => 6,
+            $this->flavors['jyq']->id => 6,
+        ], $assorted->compositions->pluck('quantity', 'product_id')->sortKeys()->all());
+    }
+
+    public function test_assorted_count_reserves_only_requested_dozens_and_rejects_ineligible_baskets(): void
+    {
+        $this->configureAssortedDozen();
+        $admin = User::factory()->administrator()->create();
+        $url = route('admin.orders.price-preview');
+        $items = $this->items(['dulce' => 8, 'jyq' => 8, 'salteña' => 8]);
+        $payload = ['items' => $items, 'condition' => 'cooked'];
+
+        $this->actingAs($admin)->postJson($url, [...$payload, 'assorted_dozens' => ['count' => 1, 'selection' => $items]])
+            ->assertOk()->assertJsonPath('data.lines.0.pricingMode', 'assorted_dozen')
+            ->assertJsonPath('data.lines.1.pricingMode', 'combined_dozen');
+        $this->postJson($url, [...$payload, 'assorted_dozens' => ['count' => 2, 'selection' => $items]])
+            ->assertOk()->assertJsonCount(2, 'data.lines')
+            ->assertJsonPath('data.total', 34000);
+        $this->postJson($url, [...$payload, 'assorted_dozens' => ['count' => 3, 'selection' => $items]])
+            ->assertUnprocessable()->assertJsonValidationErrors('assorted_dozens');
+    }
+
+    public function test_notes_only_edit_retains_assortment_until_staff_explicitly_removes_it(): void
+    {
+        $this->configureAssortedDozen();
+        $payload = $this->payload(['dulce' => 6, 'jyq' => 6], 'cooked');
+        $assorted = ['count' => 1, 'selection' => $payload['items']];
+        $this->actingAs(User::factory()->administrator()->create())
+            ->postJson(route('admin.orders.store'), [...$payload, 'assorted_dozens' => $assorted])
+            ->assertCreated();
+        $order = Order::query()->sole();
+        $line = $order->items()->sole();
+        $this->assertSame(17000, $order->total);
+
+        DB::table('order_settings')->where('key', 'assorted_dozen_price')->update(['integer_value' => 19000]);
+        $url = route('admin.orders.update', $order);
+        $notesOnly = [...$payload, 'status' => 'waiting', 'expected_version' => $order->edit_version, 'notes' => 'Call on arrival'];
+        $this->putJson($url, $notesOnly)->assertOk()->assertJsonPath('data.total', 17000);
+        $order->refresh();
+        $this->assertSame(17000, $order->total);
+        $this->assertSame($assorted, $order->assorted_dozens);
+        $this->assertSame($line->id, $order->items()->sole()->id);
+        $this->assertSame('Call on arrival', $order->notes);
+
+        $this->putJson($url, [...$notesOnly, 'expected_version' => $order->edit_version, 'condition' => 'raw'])
+            ->assertOk()->assertJsonPath('data.total', 19000);
+        $order->refresh();
+        $this->assertSame($assorted, $order->assorted_dozens);
+
+        $this->putJson($url, [...$notesOnly, 'expected_version' => $order->edit_version, 'assorted_dozens' => null])
+            ->assertOk()->assertJsonPath('data.total', 21100);
+        $this->assertNull($order->fresh()->assorted_dozens);
+        $this->assertSame(PricingMode::CombinedDozen, $order->items()->sole()->pricing_mode);
+    }
+
+    private function configureAssortedDozen(): void
+    {
+        DB::table('order_settings')->insert([
+            'restaurant_id' => DB::table('restaurants')->value('id'),
+            'key' => 'assorted_dozen_price', 'integer_value' => 17000,
+        ]);
     }
 
     private function engine(): OrderPricingEngine

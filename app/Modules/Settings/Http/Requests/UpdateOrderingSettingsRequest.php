@@ -28,6 +28,7 @@ final class UpdateOrderingSettingsRequest extends FormRequest
             'combined_dozen_raw_price' => ['prohibited'],
             'combined_dozen_cooked_price' => ['prohibited'],
             'combined_half_dozen_surcharge' => ['sometimes', 'integer', 'min:0', 'max:2147483647'],
+            'assorted_dozen_price' => ['sometimes', 'integer', 'min:0', 'max:2147483647'],
             'delivery_fee' => $moneyRules,
             'whatsapp_order_phone' => ['nullable', 'string', 'max:32', 'regex:/^\+?[0-9 ()-]*$/'],
             'raw_discount_percent' => ['required', 'integer', 'min:0', 'max:50'],

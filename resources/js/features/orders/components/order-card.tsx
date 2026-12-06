@@ -123,14 +123,17 @@ export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
                                         </p>
                                         <p className="mt-1 text-xs text-admin-text-tertiary">
                                             {item.pricing_mode !==
-                                                'combined_dozen' && (
-                                                <>
-                                                    {pricingModeLabels[
-                                                        item.pricing_mode
-                                                    ] ?? item.pricing_mode}{' '}
-                                                    ·{' '}
-                                                </>
-                                            )}
+                                                'combined_dozen' &&
+                                                item.pricing_mode !==
+                                                    'assorted_dozen' && (
+                                                    <>
+                                                        {pricingModeLabels[
+                                                            item.pricing_mode
+                                                        ] ??
+                                                            item.pricing_mode}{' '}
+                                                        ·{' '}
+                                                    </>
+                                                )}
                                             {unitsLabel(item.units_count)}
                                         </p>
                                     </div>

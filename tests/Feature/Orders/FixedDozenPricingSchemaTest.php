@@ -28,6 +28,8 @@ final class FixedDozenPricingSchemaTest extends TestCase
 
     private const COMBINED_MIGRATION = 'migrations/2026_10_22_000100_allow_combined_dozen_snapshots.php';
 
+    private const ASSORTED_MIGRATION = 'migrations/2026_12_06_000000_add_assorted_dozen_pricing.php';
+
     private int $productId;
 
     public function test_v2_order_total_is_a_multiple_of_100_reconciled_through_exact_rounding(): void
@@ -157,6 +159,8 @@ final class FixedDozenPricingSchemaTest extends TestCase
         $order = $this->order();
         $definition = fn (): string => DB::selectOne("select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'order_items_fixed_dozen_snapshot_valid'")->d;
         $migration = require database_path(self::COMBINED_MIGRATION);
+        // Re-create the schema immediately after the historical combined-dozen migration.
+        (require database_path(self::ASSORTED_MIGRATION))->down();
         $wide = $definition();
         $migration->down();
         $narrow = $definition();

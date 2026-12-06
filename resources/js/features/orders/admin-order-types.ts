@@ -1,3 +1,4 @@
+import type { AssortedDozens } from './assorted-selection';
 import type {
     DeliveryPeriod,
     DeliveryType,
@@ -41,6 +42,7 @@ export interface AdminAddonOption {
 }
 
 export interface AdminOrderForm {
+    assorted_dozens: AssortedDozens | null;
     items: Array<{ product_id: number; quantity: number }>;
     addons: Array<{ addon_id: number; quantity: number }>;
     condition: OrderCondition;
@@ -77,6 +79,7 @@ export interface AdminOrderOptions {
     customers: AdminCustomerOption[];
     addons: AdminAddonOption[];
     today: string;
+    assorted_dozen_price: number;
 }
 
 export interface AdminCreatedOrder {

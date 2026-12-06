@@ -54,11 +54,13 @@ export interface TableDetail {
               can_act: boolean;
               rounds: TableRoundView[];
               lines: TableLine[];
+              has_assorted_dozens: boolean;
           })
         | null;
     products: AdminProductOption[];
     addons: AdminAddonOption[];
     can_cashier: boolean;
+    assorted_dozen_price: number;
     payment_methods: PaymentMethod[];
     missing_consumption: string[];
 }

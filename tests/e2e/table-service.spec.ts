@@ -68,6 +68,27 @@ test.beforeEach(({ page }, testInfo) => {
     );
 });
 
+test('the waiter can select a fixed assortment only when opening a table', async ({
+    page,
+}) => {
+    prepareFloor();
+    tinker(String.raw`
+        App\Modules\Orders\Models\OrderSetting::query()->create(['key' => 'assorted_dozen_price', 'integer_value' => 16000]);
+    `);
+    await logIn(page, 'playwright-waiter@example.test');
+    await page.goto('/admin/tables');
+    await page.getByRole('link', { name: 'Mesa M1' }).click();
+    const addSix = page.getByRole('button', { name: 'Agregar 6 Salteña' });
+    await addSix.click();
+    await addSix.click();
+    await page.getByLabel('Docenas surtidas').selectOption('1');
+    await confirmRound(page, /Revisar ronda 1 \(12\)/);
+    await expect(page.getByTestId('table-total')).toHaveText(money(16000));
+    await addSix.click();
+    await addSix.click();
+    await expect(page.getByLabel('Docenas surtidas')).toHaveCount(0);
+});
+
 test('el mozo abre la mesa, comanda dos rondas de 6 salteñas y caja cobra la docena', async ({
     page,
     context,

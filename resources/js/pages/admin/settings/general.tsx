@@ -18,6 +18,7 @@ interface OrderingSettings {
     /** Empty while the operator edits, so the backend rejects it instead of saving 0%. */
     combined_dozen_discount_percent: number | '';
     delivery_fee: number;
+    assorted_dozen_price: number | '';
     whatsapp_order_phone: string;
     /** Null when the dozen discount row is missing; the backend requires it on save. */
     raw_discount_percent: number | '';
@@ -169,6 +170,47 @@ export default function GeneralSettings({
                                 }
                             />
                         </div>
+                    </fieldset>
+                    <fieldset className="grid gap-2 rounded-lg border border-admin-border bg-admin-surface p-4">
+                        <legend className="px-1 font-semibold">
+                            Docena surtida
+                        </legend>
+                        <Label htmlFor="assorted-dozen-price">
+                            Precio fijo ($)
+                        </Label>
+                        <Input
+                            id="assorted-dozen-price"
+                            type="number"
+                            min={0}
+                            max={2147483647}
+                            step={1}
+                            required
+                            value={form.data.assorted_dozen_price}
+                            onChange={(event) =>
+                                form.setData(
+                                    'assorted_dozen_price',
+                                    event.target.value === ''
+                                        ? ''
+                                        : Number(event.target.value),
+                                )
+                            }
+                            aria-describedby="assorted-dozen-help assorted-dozen-error"
+                            aria-invalid={Boolean(
+                                form.errors.assorted_dozen_price,
+                            )}
+                            className="sm:max-w-xs"
+                        />
+                        <p
+                            id="assorted-dozen-help"
+                            className="text-xs text-muted-foreground"
+                        >
+                            Se aplica solo a las docenas surtidas elegidas en el
+                            pedido. Usá 0 para deshabilitar la opción.
+                        </p>
+                        <ErrorText
+                            id="assorted-dozen-error"
+                            message={form.errors.assorted_dozen_price}
+                        />
                     </fieldset>
                     <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
                         <legend className="px-1 font-semibold">Entrega</legend>

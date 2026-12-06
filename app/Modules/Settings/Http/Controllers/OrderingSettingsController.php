@@ -29,6 +29,7 @@ final class OrderingSettingsController
             'orderingSettings' => [
                 'empanada_unit_surcharge_percent' => OrderSetting::integer(OrderSettingKey::EmpanadaUnitSurchargePercent),
                 'combined_dozen_discount_percent' => OrderSetting::integer(OrderSettingKey::CombinedDozenDiscountPercent),
+                'assorted_dozen_price' => OrderSetting::assortedDozenPrice() ?? 0,
                 'delivery_fee' => OrderSetting::integer(OrderSettingKey::DeliveryFee),
                 'whatsapp_order_phone' => OrderSetting::string(OrderSettingKey::WhatsappOrderPhone),
                 'raw_discount_percent' => OrderSetting::integer(OrderSettingKey::RawDiscountPercent),
