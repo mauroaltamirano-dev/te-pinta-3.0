@@ -124,7 +124,7 @@ Set its fixed price in **Configuración → Docena surtida**. A price of zero di
 - With 14 empanadas and one assortment, 12 use the fixed price and 2 use ordinary pricing.
 - With 24 empanadas and one assortment, only the first 12 use the fixed price; the ordinary dozen algorithm below prices the other 12.
 - Unit products (including pizzas and drinks), add-ons, and delivery are priced separately. The fixed line price is the same for cooked and raw; ordinary discounts and final order rounding still apply.
-- Public checkout and table rounds cannot request this offer.
+- An assortment can be ordered **only when opening a table**, and all its empanadas must be in that opening round. Later rounds never create an assortment (e.g. 4 on opening, then 8 later). An existing assortment keeps its composition and price when later rounds are added. Manage table assortments through table rounds rather than the regular order editor. A void deducts ordinary units first, then breaks as few original assortments as necessary to cover the remaining removed flavors. Units from broken assortments return to normal pricing. If the search cannot safely find that minimum, the void is not saved; split it into smaller rounds. The offer never carries into a later round, and public checkout cannot request it.
 
 Pricing stores an `assorted_dozen` snapshot line per bundle with its composition and fixed price, and stores the staff selection on the order. This is distinct from the automatically priced `combined_dozen` below.
 

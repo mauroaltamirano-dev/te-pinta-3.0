@@ -12,6 +12,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { changeAssortedSelection } from '@/features/orders/assorted-selection';
+import type { ProductSelection } from '@/features/orders/assorted-selection';
+import { AssortedDozenField } from '@/features/orders/components/assorted-dozen-field';
 import {
     filterBySubcategory,
     subcategoriesOf,
@@ -110,6 +113,15 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
     }
 
     const [quantities, setQuantities] = useState<Record<string, number>>({});
+    const [selection, setSelection] = useState<ProductSelection[]>([]);
+    const [assortedCount, setAssortedCount] = useState(0);
+    const assortment =
+        !session && kind === 'order' && assortedCount > 0
+            ? { count: assortedCount, selection }
+            : null;
+    const assortedMax = Math.floor(
+        selection.reduce((sum, line) => sum + line.quantity, 0) / 12,
+    );
     const [note, setNote] = useState('');
     const [group, setGroup] = useState<string | null>(null);
     const [subcategory, setSubcategory] = useState<number | 'all'>('all');
@@ -145,6 +157,14 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
     const nextRound = (session?.rounds.length ?? 0) + 1;
 
     function change(option: Option, delta: number) {
+        if (!session && option.empanada) {
+            const previous = quantities[option.key] ?? 0;
+            const next = Math.min(option.max, Math.max(0, previous + delta));
+            setSelection((current) =>
+                changeAssortedSelection(current, option.id, next - previous),
+            );
+        }
+
         setQuantities((current) => {
             const quantity = Math.min(
                 option.max,
@@ -164,6 +184,8 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
 
     function switchKind(next: TableRoundKind) {
         setKind(next);
+        setSelection([]);
+        setAssortedCount(0);
         setQuantities({});
         setGroup(null);
         setSubcategory('all');
@@ -183,6 +205,7 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
             kind,
             lines,
             note.trim(),
+            assortment,
         ]);
 
         if (roundKey.current?.draft !== draft) {
@@ -209,11 +232,14 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
                     })),
                 note: note.trim() === '' ? null : note.trim(),
                 round_key: roundKey.current.key,
+                assorted_dozens: assortment,
             },
             {
                 preserveScroll: true,
                 onSuccess: () => {
                     roundKey.current = null;
+                    setSelection([]);
+                    setAssortedCount(0);
                     setQuantities({});
                     setNote('');
                     setKind('order');
@@ -392,6 +418,14 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
                 )}
             </ul>
 
+            {!session && (
+                <AssortedDozenField
+                    count={assortedCount}
+                    max={assortedMax}
+                    price={detail.assorted_dozen_price}
+                    onChange={setAssortedCount}
+                />
+            )}
             <Textarea
                 aria-label="Nota para cocina"
                 placeholder="Nota para cocina (opcional)"
@@ -402,12 +436,29 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
             />
 
             <div className="sticky bottom-24 mt-3 md:bottom-4">
+                {assortment && assortedCount > assortedMax && (
+                    <p
+                        id="table-assorted-limit"
+                        className="text-sm text-destructive"
+                    >
+                        Seleccioná 12 empanadas por cada docena surtida.
+                    </p>
+                )}
                 <Button
                     type="button"
                     className="h-12 w-full text-base shadow-admin-nav-active"
                     variant={kind === 'void' ? 'destructive' : 'default'}
-                    disabled={units === 0 || processing}
+                    disabled={
+                        units === 0 ||
+                        processing ||
+                        (assortment !== null && assortedCount > assortedMax)
+                    }
                     onClick={() => setReviewing(true)}
+                    aria-describedby={
+                        assortment && assortedCount > assortedMax
+                            ? 'table-assorted-limit'
+                            : undefined
+                    }
                 >
                     {units === 0
                         ? 'Elegí productos'
@@ -434,6 +485,17 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
                                 : 'Al confirmar se imprime la comanda solo con estos productos.'}
                         </DialogDescription>
                     </DialogHeader>
+                    {assortment && (
+                        <p className="text-sm">
+                            Docenas surtidas: {assortment.count}
+                        </p>
+                    )}
+                    {kind === 'void' && session?.has_assorted_dozens && (
+                        <p className="text-sm">
+                            Si la anulación deja incompleta una surtida, las
+                            empanadas restantes se cobran al precio normal.
+                        </p>
+                    )}
                     <ul className="space-y-1 text-lg">
                         {chosen.map((option) => (
                             <li key={option.key}>

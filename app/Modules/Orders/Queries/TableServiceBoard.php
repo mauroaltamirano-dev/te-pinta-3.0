@@ -6,8 +6,10 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Queries\ProductsWithoutConsumption;
 use App\Modules\Orders\Actions\BuildAdminOrderFormOptions;
 use App\Modules\Orders\Enums\PaymentMethod;
+use App\Modules\Orders\Enums\PricingMode;
 use App\Modules\Orders\Enums\TableRoundKind;
 use App\Modules\Orders\Enums\TableSessionStatus;
+use App\Modules\Orders\Models\OrderSetting;
 use App\Modules\Orders\Models\TableRound;
 use App\Modules\Orders\Models\TableRoundItem;
 use App\Modules\Orders\Models\TableSession;
@@ -69,10 +71,12 @@ final readonly class TableServiceBoard
                 'can_act' => $session->waiter_id === $viewer->id || $cashier,
                 'rounds' => $session->rounds->map(fn (TableRound $round): array => $this->round($round, $session))->all(),
                 'lines' => $this->lines($session),
+                'has_assorted_dozens' => $session->order->items()->where('pricing_mode', PricingMode::AssortedDozen)->exists(),
             ],
             'products' => fn (): array => $loadCatalog()['products'],
             'addons' => fn (): array => $loadCatalog()['addons'],
             'can_cashier' => $cashier,
+            'assorted_dozen_price' => fn (): int => OrderSetting::assortedDozenPrice() ?? 0,
             'payment_methods' => array_map(fn (PaymentMethod $method): string => $method->value, PaymentMethod::cases()),
             // Charging delivers the order, which Inventory blocks for these products: warn before the money is counted.
             'missing_consumption' => $cashier && $session !== null ? $this->withoutConsumption->names($this->productIds($session)) : [],
