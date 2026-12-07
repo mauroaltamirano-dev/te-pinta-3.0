@@ -36,10 +36,10 @@ export function CategoryManagerDialog({
                         Gestionar categorías
                     </DialogTitle>
                     <DialogDescription>
-                        Las categorías se ordenan manualmente. Las inactivas y
-                        sus productos siguen disponibles en administración, pero
-                        no se venden ni aparecen en el menú público. Las
-                        subcategorías solo sirven para filtrar: no cambian
+                        Las categorías inactivas no se venden ni aparecen en el
+                        menú público. Si no tienen productos, tampoco aparecen
+                        en las pestañas del catálogo; podés reactivarlas acá.
+                        Las subcategorías solo sirven para filtrar: no cambian
                         precios ni disponibilidad.
                     </DialogDescription>
                 </DialogHeader>

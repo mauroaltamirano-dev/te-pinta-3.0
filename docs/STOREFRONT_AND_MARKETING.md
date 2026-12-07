@@ -23,6 +23,10 @@ Covers the public site and checkout (`PublicSite`, `Products`, `Orders`), featur
 - Product image URLs are same-origin `/storage/products/...` paths built only from validated basenames, so the public and private origins each serve images from their own host.
 - The cart lives in the browser's `sessionStorage` (`features/orders/cart-context.tsx`). Prices shown are informative; the backend re-prices on preview and creation.
 
+## Catalog administration
+
+The admin catalog tabs omit inactive categories with no products. They remain editable and reactivatable in **Gestionar categorías**; inactive categories with products remain accessible in the working catalog. This presentation rule deletes neither the category nor historical references.
+
 ## Public checkout
 
 1. The visitor sends product and add-on **slugs**, quantities, condition, delivery or pickup, name, phone, optional address and notes, plus an idempotency key. There is no schedule choice: delivery or pickup time is agreed over WhatsApp, depending on demand.

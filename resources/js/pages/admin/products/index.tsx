@@ -25,7 +25,7 @@ export default function Products({
     empanadaUnitSurchargePercent,
 }: ProductsPageProps) {
     const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
-        categories[0]?.id ?? null,
+        null,
     );
     const [subcategoryFilter, setSubcategoryFilter] =
         useState<SubcategoryFilter>('all');
@@ -38,9 +38,16 @@ export default function Products({
         null,
     );
 
+    const visibleCategories = categories.filter(
+        (category) =>
+            category.is_active ||
+            products.some((product) => product.category_id === category.id),
+    );
     const activeCategory =
-        categories.find((category) => category.id === selectedCategoryId) ??
-        categories[0] ??
+        visibleCategories.find(
+            (category) => category.id === selectedCategoryId,
+        ) ??
+        visibleCategories[0] ??
         null;
     const categoryProducts = useMemo(
         () =>
@@ -174,7 +181,7 @@ export default function Products({
                                     term !== '' && 'opacity-50',
                                 )}
                             >
-                                {categories.map((category) => {
+                                {visibleCategories.map((category) => {
                                     const selected =
                                         term === '' &&
                                         category.id === activeCategory?.id;

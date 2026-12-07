@@ -213,3 +213,38 @@ test('las rondas de mesa filtran por subcategoría', async ({ page }) => {
         composer.getByRole('button', { name: 'Revisar ronda 1 (1)' }),
     ).toBeVisible();
 });
+
+test('an empty inactive category is out of the catalog tabs but can be restored', async ({
+    page,
+}) => {
+    tinker(String.raw`
+        App\Modules\Products\Models\Category::query()->updateOrCreate(
+            ['slug' => 'especiales-retirada-e2e'],
+            ['name' => 'Especiales retirada', 'sort_order' => 99, 'is_active' => false],
+        );
+    `);
+    await logIn(page);
+    await page.goto('/admin/settings/products');
+
+    const tabs = page.getByRole('group', { name: 'Categorías de productos' });
+    const category = tabs.getByRole('button', { name: /Especiales retirada/ });
+    await expect(category).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Gestionar categorías' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Gestionar categorías' });
+    const editor = dialog.getByRole('region', {
+        name: 'Categoría Especiales retirada',
+    });
+    await editor.getByRole('checkbox', { name: 'Activa', exact: true }).check();
+    const saved = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'PUT' &&
+            /\/admin\/settings\/categories\/\d+$/.test(response.url()),
+    );
+    await editor
+        .getByRole('button', { name: 'Actualizar', exact: true })
+        .click();
+    expect((await saved).status()).toBe(303);
+    await page.keyboard.press('Escape');
+    await expect(category).toBeVisible();
+});
