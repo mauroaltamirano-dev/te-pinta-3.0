@@ -14,10 +14,10 @@ Verification: isolated PostgreSQL/Playwright, focused PHP as applicable, fronten
 ## Tasks
 
 - [x] T1 — S2, S6 — inline, mode solo; normalize the adjustments and production forms with existing UI; explain that a current recipe makes an item available for production. GREEN; local commit 0574ccf; 19 browser checks passed, one mobile-only skip for the desktop sidebar.
-- [x] T2 — S2 — inline, mode solo; normalize the cited Recipes and Production lists with the same workspace; GREEN: 6 desktop/mobile browser checks including recipe retirement and production.
-- [ ] T3 — S4, S5 — inline, mode solo; print-job identification by order and content; separately retain the order-card action and table-link checks. Pending.
-- [ ] T4 — S3 — inline, mode solo; category retirement design and verification, preserving all references; pending catalog contract check.
-- [ ] T5 — S1, S6 — inline, mode solo; operational readback for halves and finished empanadas. Pending.
+- [x] T2 — S2 — inline, mode solo; Recipes and Production lists share the Inventory workspace; local commit 597c33b; 6 browser checks passed.
+- [x] T3 — S4, S5 — inline, mode solo; local commits 9ca2b35 (print job references and contents; 11 desktop browser checks) and 7061e3d (direct open-order edit and linked table code; 4 desktop and 4 mobile browser checks).
+- [x] T4 — S3 — inline, mode solo; local commit c89ea5e; hide empty inactive categories from tabs while retaining management and reactivation; 10 desktop/mobile browser checks passed. No category or other business object was deleted.
+- [x] T5 — S1, S6 — inline, mode solo; verified half setup on the recorded current release; documented two-stage assembly and opening-count distinction. No live changes or test orders.
 
 ## Log
 
@@ -40,3 +40,7 @@ L4 — T1 committed locally at 0574ccf. Native committed-range assessment: mediu
 L5 — Print stations: added the order reference and first three frozen kitchen lines; reprint/queue and payload behavior unchanged. RED reproduced on the old station; 11 Chromium printing checks passed, mobile skipped by existing station contract. Commit 9ca2b35; cumulative native assessment medium/under_budget, no START or approval. T2 initially regressed the semantic article used by retired-recipe history; restored it before the final build and the Chromium retirement regression passed. Order RED: no direct link and no dining-table code on cards. Catalog RED: the empty inactive category still rendered in tabs.
 
 L6 — The exact final build passed all six Inventory list/recipe-recovery/production browser checks on Chromium and mobile Chromium. The article semantics, existing reversion flow, status tabs and route behavior were retained.
+
+L7 — Final verification: Vite, TypeScript, ESLint, Prettier, Pint, PHPStan and diff check passed. 54 browser executions passed across the focused works (19 forms/primitives, 6 history, 11 printing, 10 catalog and 8 orders). Device-specific cases were intentionally skipped by existing test contracts; the desktop Orders test that initially timed out under concurrent suites passed on the serial 60s recheck, including closed-order guard. Isolated feature PHP suite: 603/606, 4,421 assertions; all 3 errors were GD missing on the workstation (ProductManagementTest::test_product_input_is_validated_on_the_server, ::test_product_image_over_its_limit_keeps_its_size_validation_error, ::test_product_image_is_stored_replaced_and_removed_through_laravel_storage). The same three named tests failed identically in a clean archive of baseline 44c1cbe. No broader browser suite, push, PR or deployment.
+
+L8 — All five source commits have medium/under_budget cumulative native assessments, so no native START or approval was created; review mode remains on. Risk: none from the named high-risk criteria (UI and only additive, admin-list read context; no persistence, pricing, auth policy or permission changes). The clean branch is based on the recorded deployment, not the dirty main checkout.
