@@ -426,3 +426,61 @@ test('desktop sidebar keeps Marketing and later destinations reachable on short 
         ).toBeLessThanOrEqual(1);
     }
 });
+
+test('inventory operation forms share a bounded shell and aligned controls', async ({
+    page,
+}, info) => {
+    if (info.project.name === 'chromium') {
+        await page.setViewportSize({ width: 1440, height: 900 });
+    }
+
+    for (const [path, title, label, action] of [
+        [
+            'adjustments',
+            'Ajustes de inventario',
+            'Conteo físico observado',
+            'Ver vista previa',
+        ],
+        [
+            'production/create',
+            'Registrar producción',
+            'Cantidad real producida',
+            'Confirmar producción',
+        ],
+    ]) {
+        await page.goto(`/admin/inventory/${path}`);
+
+        const shell = page.getByRole('region', { name: title, exact: true });
+        await expect(shell).toBeVisible();
+        await expect(shell.getByRole('heading', { level: 1 })).toHaveCount(1);
+        await expect(
+            shell.getByRole('navigation', { name: 'migas de pan' }),
+        ).toBeVisible();
+
+        const form = shell.locator('form').filter({
+            has: page.getByRole('button', { name: action, exact: true }),
+        });
+        const field = form.getByLabel(label, { exact: true });
+        expect((await form.boundingBox())!.width).toBeLessThanOrEqual(768);
+        expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(
+            (await form.getByRole('button', { name: action }).boundingBox())!
+                .width,
+        ).toBeLessThan((await form.boundingBox())!.width);
+    }
+});
+
+test('production explains how to register an item that has no recipe yet', async ({
+    page,
+}) => {
+    await page.goto('/admin/inventory/production/create');
+
+    await expect(
+        page.getByText(
+            'Para producir un insumo, primero necesitás una receta vigente que lo tenga como salida.',
+        ),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('link', { name: 'Crear una receta', exact: true }),
+    ).toHaveAttribute('href', '/admin/inventory/recipes/create');
+});

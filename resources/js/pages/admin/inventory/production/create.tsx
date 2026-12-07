@@ -1,7 +1,10 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { AdminPageShell } from '@/components/shared/admin-page-shell';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { adminBreadcrumbRoot } from '@/features/admin-navigation/model';
 import { FormField } from '@/features/inventory/components/form-field';
 import {
     formatInventoryQuantity,
@@ -20,6 +23,7 @@ export default function CreateProduction({
     units: InventoryUnit[];
     business_today: string;
 }) {
+    const permissions = usePage().props.auth?.permissions ?? [];
     const [search, setSearch] = useState('');
     const [key] = useState(() => crypto.randomUUID());
     const form = useForm({
@@ -37,175 +41,218 @@ export default function CreateProduction({
     );
 
     return (
-        <section className="grid gap-6 text-admin-text-primary">
-            <Head title="Registrar producción" />
-            <Link href="/admin/inventory/production">Volver a Producción</Link>
-            <h1 className="text-2xl font-semibold">Registrar producción</h1>
-            {!versions.length && (
-                <p role="status">
-                    Se necesita una receta vigente.{' '}
-                    <Link
-                        className="underline"
-                        href="/admin/inventory/recipes/create"
-                    >
-                        Crear receta
+        <AdminPageShell
+            title="Registrar producción"
+            description="Para producir un insumo, primero necesitás una receta vigente que lo tenga como salida."
+            breadcrumbs={[
+                ...adminBreadcrumbRoot(permissions),
+                { title: 'Inventario', href: '/admin/inventory' },
+                { title: 'Producción', href: '/admin/inventory/production' },
+                { title: 'Registrar producción', href: '' },
+            ]}
+            actions={
+                <Button asChild variant="outline">
+                    <Link href="/admin/inventory/recipes/create">
+                        Crear una receta
                     </Link>
-                    .
-                </p>
-            )}
-            <form
-                className="grid gap-5"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    form.post('/admin/inventory/production');
-                }}
-            >
-                <FormField id="production-search" label="Buscar receta">
-                    <Input
-                        id="production-search"
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </FormField>
-                <FormField id="production-version" label="Receta vigente">
-                    <select
-                        id="production-version"
-                        className="min-h-11 w-full rounded-md border border-admin-border bg-admin-canvas px-3"
-                        value={form.data.recipe_version_id}
-                        required
-                        onChange={(e) => {
-                            const v = versions.find(
-                                (v) => String(v.id) === e.target.value,
-                            );
-                            form.setData({
-                                ...form.data,
-                                recipe_version_id: e.target.value,
-                                output_unit_id: String(v?.output_unit_id ?? ''),
-                            });
+                </Button>
+            }
+        >
+            <Head title="Registrar producción" />
+            <Card className="admin-ui admin-panel admin-form-content">
+                <CardContent>
+                    <form
+                        className="grid gap-4"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            form.post('/admin/inventory/production');
                         }}
                     >
-                        <option value="">Seleccionar receta</option>
-                        {versions
-                            .filter(
-                                (v) =>
-                                    v.id === version?.id ||
-                                    v.recipe_name_snapshot
-                                        .toLocaleLowerCase()
-                                        .includes(search.toLocaleLowerCase()),
-                            )
-                            .map((v) => (
-                                <option key={v.id} value={v.id}>
-                                    {v.recipe_name_snapshot} · v{v.version}
-                                </option>
-                            ))}
-                    </select>
-                </FormField>
-                {version && (
-                    <aside className="grid gap-2 rounded-lg border border-admin-border p-4">
-                        <p>
-                            Salida esperada:{' '}
-                            {formatInventoryQuantity(
-                                version.expected_output_quantity,
-                                version.output_unit,
-                            )}
-                        </p>
-                        <ul>
-                            {version.ingredients.map((i) => (
-                                <li key={i.id}>
-                                    {i.item.name}:{' '}
-                                    {formatInventoryQuantity(
-                                        i.quantity,
-                                        i.unit,
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                        <p>
-                            Estimación actual:{' '}
-                            {money(version.current_cost.estimated_total_cost)} ·{' '}
-                            {costCoverageLabels[version.current_cost.status]}
-                        </p>
-                        <p className="text-sm">
-                            Un lote consume esta fórmula una vez. La salida real
-                            no escala los ingredientes; cambia el costo por
-                            unidad producida.
-                        </p>
-                    </aside>
-                )}
-                <div className="grid gap-4 sm:grid-cols-3">
-                    <FormField
-                        id="production-actual"
-                        label="Cantidad real producida"
-                    >
-                        <Input
-                            id="production-actual"
-                            inputMode="decimal"
-                            value={form.data.actual_output_quantity}
-                            required
-                            onChange={(e) =>
-                                form.setData(
-                                    'actual_output_quantity',
-                                    e.target.value,
-                                )
-                            }
-                        />
-                    </FormField>
-                    <FormField id="production-unit" label="Unidad producida">
-                        <select
-                            id="production-unit"
-                            className="min-h-11 w-full rounded-md border border-admin-border bg-admin-canvas px-3"
-                            required
-                            value={form.data.output_unit_id}
-                            onChange={(e) =>
-                                form.setData('output_unit_id', e.target.value)
-                            }
+                        <FormField id="production-search" label="Buscar receta">
+                            <Input
+                                id="production-search"
+                                type="search"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                            />
+                        </FormField>
+                        <FormField
+                            id="production-version"
+                            label="Receta vigente"
                         >
-                            <option value="">Seleccionar unidad</option>
-                            {units
-                                .filter(
-                                    (u) =>
-                                        u.family ===
-                                        version?.output_item.unit_family,
-                                )
-                                .map((u) => (
-                                    <option key={u.id} value={u.id}>
-                                        {inventoryUnitName(u)}
-                                    </option>
+                            <select
+                                id="production-version"
+                                className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
+                                value={form.data.recipe_version_id}
+                                required
+                                onChange={(e) => {
+                                    const v = versions.find(
+                                        (v) => String(v.id) === e.target.value,
+                                    );
+                                    form.setData({
+                                        ...form.data,
+                                        recipe_version_id: e.target.value,
+                                        output_unit_id: String(
+                                            v?.output_unit_id ?? '',
+                                        ),
+                                    });
+                                }}
+                            >
+                                <option value="">Seleccionar receta</option>
+                                {versions
+                                    .filter(
+                                        (v) =>
+                                            v.id === version?.id ||
+                                            v.recipe_name_snapshot
+                                                .toLocaleLowerCase()
+                                                .includes(
+                                                    search.toLocaleLowerCase(),
+                                                ),
+                                    )
+                                    .map((v) => (
+                                        <option key={v.id} value={v.id}>
+                                            {v.recipe_name_snapshot} · v
+                                            {v.version}
+                                        </option>
+                                    ))}
+                            </select>
+                        </FormField>
+                        {version && (
+                            <aside className="grid gap-2 rounded-lg border border-admin-border p-4">
+                                <p>
+                                    Salida esperada:{' '}
+                                    {formatInventoryQuantity(
+                                        version.expected_output_quantity,
+                                        version.output_unit,
+                                    )}
+                                </p>
+                                <ul>
+                                    {version.ingredients.map((i) => (
+                                        <li key={i.id}>
+                                            {i.item.name}:{' '}
+                                            {formatInventoryQuantity(
+                                                i.quantity,
+                                                i.unit,
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <p>
+                                    Estimación actual:{' '}
+                                    {money(
+                                        version.current_cost
+                                            .estimated_total_cost,
+                                    )}{' '}
+                                    ·{' '}
+                                    {
+                                        costCoverageLabels[
+                                            version.current_cost.status
+                                        ]
+                                    }
+                                </p>
+                                <p className="text-sm">
+                                    Un lote consume esta fórmula una vez. La
+                                    salida real no escala los ingredientes;
+                                    cambia el costo por unidad producida.
+                                </p>
+                            </aside>
+                        )}
+                        <div className="grid gap-4 md:grid-cols-3">
+                            <FormField
+                                id="production-actual"
+                                label="Cantidad real producida"
+                            >
+                                <Input
+                                    id="production-actual"
+                                    inputMode="decimal"
+                                    value={form.data.actual_output_quantity}
+                                    required
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'actual_output_quantity',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </FormField>
+                            <FormField
+                                id="production-unit"
+                                label="Unidad producida"
+                            >
+                                <select
+                                    id="production-unit"
+                                    className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
+                                    required
+                                    value={form.data.output_unit_id}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'output_unit_id',
+                                            e.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="">Seleccionar unidad</option>
+                                    {units
+                                        .filter(
+                                            (u) =>
+                                                u.family ===
+                                                version?.output_item
+                                                    .unit_family,
+                                        )
+                                        .map((u) => (
+                                            <option key={u.id} value={u.id}>
+                                                {inventoryUnitName(u)}
+                                            </option>
+                                        ))}
+                                </select>
+                            </FormField>
+                            <FormField
+                                id="production-date"
+                                label="Fecha de producción"
+                            >
+                                <Input
+                                    id="production-date"
+                                    type="date"
+                                    value={form.data.effective_date}
+                                    required
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'effective_date',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </FormField>
+                        </div>
+                        <FormField id="production-notes" label="Notas">
+                            <Input
+                                id="production-notes"
+                                maxLength={240}
+                                value={form.data.notes}
+                                onChange={(e) =>
+                                    form.setData('notes', e.target.value)
+                                }
+                            />
+                        </FormField>
+                        {Object.keys(form.errors).length > 0 && (
+                            <ul role="alert">
+                                {Object.entries(form.errors).map(([k, v]) => (
+                                    <li key={k}>{v}</li>
                                 ))}
-                        </select>
-                    </FormField>
-                    <FormField id="production-date" label="Fecha de producción">
-                        <Input
-                            id="production-date"
-                            type="date"
-                            value={form.data.effective_date}
-                            required
-                            onChange={(e) =>
-                                form.setData('effective_date', e.target.value)
-                            }
-                        />
-                    </FormField>
-                </div>
-                <FormField id="production-notes" label="Notas">
-                    <Input
-                        id="production-notes"
-                        maxLength={240}
-                        value={form.data.notes}
-                        onChange={(e) => form.setData('notes', e.target.value)}
-                    />
-                </FormField>
-                {Object.keys(form.errors).length > 0 && (
-                    <ul role="alert">
-                        {Object.entries(form.errors).map(([k, v]) => (
-                            <li key={k}>{v}</li>
-                        ))}
-                    </ul>
-                )}
-                <Button type="submit" disabled={form.processing || !version}>
-                    {form.processing ? 'Registrando…' : 'Confirmar producción'}
-                </Button>
-            </form>
-        </section>
+                            </ul>
+                        )}
+                        <Button
+                            type="submit"
+                            className="justify-self-start"
+                            disabled={form.processing || !version}
+                        >
+                            {form.processing
+                                ? 'Registrando…'
+                                : 'Confirmar producción'}
+                        </Button>
+                    </form>
+                </CardContent>
+            </Card>
+        </AdminPageShell>
     );
 }

@@ -1,4 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { AdminPageShell } from '@/components/shared/admin-page-shell';
+import { Card, CardContent } from '@/components/ui/card';
+import { adminBreadcrumbRoot } from '@/features/admin-navigation/model';
 import { AdjustmentForm } from '@/features/inventory/adjustments/form';
 import { adjustmentTypes } from '@/features/inventory/adjustments/presentation';
 import type {
@@ -21,17 +24,29 @@ export default function Adjustments({
     business_today: string;
     adjustments: Pagination<Adjustment>;
 }) {
+    const permissions = usePage().props.auth?.permissions ?? [];
+
     return (
-        <section className="grid gap-6 text-admin-text-primary">
+        <AdminPageShell
+            title="Ajustes de inventario"
+            description="Corregí cantidades, registrá pérdidas y revisá el historial de ajustes."
+            breadcrumbs={[
+                ...adminBreadcrumbRoot(permissions),
+                { title: 'Inventario', href: '/admin/inventory' },
+                { title: 'Ajustes de inventario', href: '' },
+            ]}
+        >
             <Head title="Ajustes de inventario" />
-            <Link href="/admin/inventory">Volver a Inventario</Link>
-            <h1 className="text-2xl font-semibold">Ajustes de inventario</h1>
-            <AdjustmentForm
-                items={items}
-                units={units}
-                today={business_today}
-            />
-            <h2 className="text-xl font-semibold">Historial de ajustes</h2>
+            <Card className="admin-ui admin-panel admin-form-content">
+                <CardContent>
+                    <AdjustmentForm
+                        items={items}
+                        units={units}
+                        today={business_today}
+                    />
+                </CardContent>
+            </Card>
+            <h2 className="admin-section-title">Historial de ajustes</h2>
             {!adjustments.data.length && (
                 <p>
                     No hay ajustes registrados. Seleccionar un item y un tipo,
@@ -62,6 +77,6 @@ export default function Adjustments({
                 current={adjustments.current_page}
                 last={adjustments.last_page}
             />
-        </section>
+        </AdminPageShell>
     );
 }

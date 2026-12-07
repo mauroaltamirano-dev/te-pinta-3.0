@@ -170,7 +170,7 @@ export function AdjustmentForm({
                 <select
                     {...attrs('inventory_item_id')}
                     id="adjustment-inventory_item_id"
-                    className="min-h-11 w-full min-w-0 rounded border bg-admin-canvas p-2"
+                    className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
                     required
                     value={form.data.inventory_item_id}
                     onChange={(e) => {
@@ -199,7 +199,7 @@ export function AdjustmentForm({
                 <select
                     {...attrs('type')}
                     id="adjustment-type"
-                    className="min-h-11 w-full rounded border bg-admin-canvas p-2"
+                    className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
                     value={form.data.type}
                     onChange={(e) =>
                         update({
@@ -259,7 +259,7 @@ export function AdjustmentForm({
                     <select
                         {...attrs('unit_id')}
                         id="adjustment-unit_id"
-                        className="min-h-11 w-full rounded border bg-admin-canvas p-2"
+                        className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
                         required
                         value={form.data.unit_id}
                         onChange={(e) => update({ unit_id: e.target.value })}
@@ -336,13 +336,17 @@ export function AdjustmentForm({
                       ? 'Vista previa actualizada.'
                       : 'Datos pendientes de validación. Se necesita una nueva vista previa para confirmar.'}
             </p>
-            <Button type="submit" disabled={loading || form.processing}>
+            <Button
+                type="submit"
+                className="justify-self-start"
+                disabled={loading || form.processing}
+            >
                 {loading ? 'Calculando…' : 'Ver vista previa'}
             </Button>
             {preview && item && (
                 <section
                     aria-label="Vista previa del ajuste"
-                    className="grid gap-2 rounded border p-4"
+                    className="grid gap-2 rounded-lg border border-admin-border bg-admin-surface-raised p-4"
                     aria-live="polite"
                 >
                     <h2 className="font-semibold">Vista previa del ajuste</h2>
@@ -389,6 +393,7 @@ export function AdjustmentForm({
                     </p>
                     <Button
                         type="button"
+                        className="justify-self-start"
                         disabled={
                             loading || !preview.can_confirm || form.processing
                         }
