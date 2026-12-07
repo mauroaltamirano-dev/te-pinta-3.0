@@ -66,6 +66,8 @@ Layers carrying warning quantities (from uncertain production or fallbacks) keep
 - Batch creation is idempotent by lowercase UUID plus a payload HMAC; equal retries return the original, conflicting reuse is rejected.
 - **Reversal** appends a linked transaction with exactly opposite movements, layers and allocations (including null costs) without consulting current prices; a second reversal is rejected.
 
+A sellable item held in finished stock can have its own production recipe. For example, a filling recipe outputs kilograms of filling; a separate assembly recipe uses that filling (and wrappers when tracked) to output finished empanadas in units. The sale consumes the finished empanada, not the filling again. The production selector lists current recipes rather than stock items; enabling production output makes an item eligible to be selected as a recipe output, not a production entry on its own.
+
 ## Adjustments
 
 `/admin/inventory/adjustments` previews and records physical changes, then allows exact reversal.

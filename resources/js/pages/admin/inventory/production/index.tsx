@@ -1,5 +1,9 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { AdminEmptyState } from '@/components/shared/admin-empty-state';
+import { AdminPageShell } from '@/components/shared/admin-page-shell';
 import { Button } from '@/components/ui/button';
+import { CardContent } from '@/components/ui/card';
+import { adminBreadcrumbRoot } from '@/features/admin-navigation/model';
 import { formatInventoryQuantity } from '@/features/inventory/presentation';
 import { PageLinks } from '@/features/inventory/recipes/page-links';
 import { costCoverageLabels } from '@/features/inventory/recipes/presentation';
@@ -11,57 +15,72 @@ export default function Production({
 }: {
     batches: Pagination<ProductionBatch>;
 }) {
+    const page = usePage();
+    const permissions = page.props.auth?.permissions ?? [];
+
     return (
-        <section className="grid gap-6 text-admin-text-primary">
-            <Head title="Producción" />
-            <Link href="/admin/inventory">Volver a Inventario</Link>
-            <header className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold">Producción</h1>
+        <AdminPageShell
+            title="Producción"
+            description="Revisá los lotes, las cantidades producidas y sus costos históricos."
+            breadcrumbs={[
+                ...adminBreadcrumbRoot(permissions),
+                { title: 'Inventario', href: '/admin/inventory' },
+                { title: 'Producción', href: '' },
+            ]}
+            actions={
                 <Button asChild>
                     <Link href="/admin/inventory/production/create">
                         Registrar producción
                     </Link>
                 </Button>
-            </header>
+            }
+        >
+            <Head title="Producción" />
             {!batches.data.length && (
-                <p role="status">
-                    No hay producción registrada. El primer paso es{' '}
-                    <Link className="underline" href="/admin/inventory/recipes">
-                        crear una receta vigente
-                    </Link>
-                    ; luego se puede registrar la cantidad real producida.
-                </p>
+                <AdminEmptyState
+                    title="No hay producción registrada"
+                    description="Creá una receta vigente y luego registrá la cantidad real producida."
+                    action={
+                        <Button asChild variant="outline">
+                            <Link href="/admin/inventory/recipes/create">
+                                Crear receta
+                            </Link>
+                        </Button>
+                    }
+                />
             )}
-            {batches.data.map((b) => (
-                <article
-                    key={b.id}
-                    className="grid gap-2 rounded-xl border border-admin-border p-4"
-                >
-                    <Link
-                        className="font-semibold underline"
-                        href={`/admin/inventory/production/${b.id}`}
-                    >
-                        {b.recipe_version.recipe_name_snapshot} · Lote #{b.id}
-                    </Link>
-                    <p>
-                        {b.effective_date.slice(0, 10)} · Producido:{' '}
-                        {formatInventoryQuantity(
-                            b.actual_output_base_quantity,
-                            b.output_item.base_unit,
-                        )}
-                    </p>
-                    <p>
-                        Costo histórico: {money(b.total_cost)} ·{' '}
-                        {costCoverageLabels[b.cost_coverage]}
-                        {b.reversal && ' · Revertido'}
-                    </p>
-                </article>
-            ))}
+            <div className="grid gap-4 lg:grid-cols-2">
+                {batches.data.map((b) => (
+                    <article key={b.id} className="admin-ui admin-panel border">
+                        <CardContent className="grid gap-2">
+                            <Link
+                                className="w-fit font-semibold text-admin-accent-text underline-offset-4 hover:underline"
+                                href={`/admin/inventory/production/${b.id}`}
+                            >
+                                {b.recipe_version.recipe_name_snapshot} · Lote #
+                                {b.id}
+                            </Link>
+                            <p className="text-sm text-admin-text-secondary">
+                                {b.effective_date.slice(0, 10)} · Producido:{' '}
+                                {formatInventoryQuantity(
+                                    b.actual_output_base_quantity,
+                                    b.output_item.base_unit,
+                                )}
+                            </p>
+                            <p className="text-sm text-admin-text-secondary">
+                                Costo histórico: {money(b.total_cost)} ·{' '}
+                                {costCoverageLabels[b.cost_coverage]}
+                                {b.reversal && ' · Revertido'}
+                            </p>
+                        </CardContent>
+                    </article>
+                ))}
+            </div>
             <PageLinks
                 path="/admin/inventory/production"
                 current={batches.current_page}
                 last={batches.last_page}
             />
-        </section>
+        </AdminPageShell>
     );
 }

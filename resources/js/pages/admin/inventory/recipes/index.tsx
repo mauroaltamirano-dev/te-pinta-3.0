@@ -1,5 +1,10 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { AdminEmptyState } from '@/components/shared/admin-empty-state';
+import { AdminPageShell } from '@/components/shared/admin-page-shell';
+import { AdminSectionNavigation } from '@/components/shared/admin-section-navigation';
 import { Button } from '@/components/ui/button';
+import { CardContent } from '@/components/ui/card';
+import { adminBreadcrumbRoot } from '@/features/admin-navigation/model';
 import { PageLinks } from '@/features/inventory/recipes/page-links';
 import type { Recipe } from '@/features/inventory/recipes/types';
 import type { Pagination } from '@/features/inventory/types';
@@ -10,64 +15,85 @@ export default function Recipes({
     recipes: Pagination<Recipe>;
     view: 'active' | 'retired';
 }) {
+    const page = usePage();
+    const permissions = page.props.auth?.permissions ?? [];
+
     return (
-        <section className="grid gap-6 text-admin-text-primary">
-            <Head title="Recetas" />
-            <Link href="/admin/inventory">Volver a Inventario</Link>
-            <header className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold">Recetas</h1>
+        <AdminPageShell
+            title="Recetas"
+            description="Definí qué insumos usa una tanda y cuánto esperás producir."
+            breadcrumbs={[
+                ...adminBreadcrumbRoot(permissions),
+                { title: 'Inventario', href: '/admin/inventory' },
+                { title: 'Recetas', href: '' },
+            ]}
+            actions={
                 <Button asChild>
                     <Link href="/admin/inventory/recipes/create">
                         Crear receta
                     </Link>
                 </Button>
-            </header>
-            <nav
-                aria-label="Estado de recetas"
-                className="flex flex-wrap gap-4"
-            >
-                {(['active', 'retired'] as const).map((tab) => (
-                    <Link
-                        key={tab}
-                        className="inline-flex min-h-11 items-center underline"
-                        aria-current={view === tab ? 'page' : undefined}
-                        href={`/admin/inventory/recipes?view=${tab}`}
-                    >
-                        {tab === 'active' ? 'Activas' : 'Retiradas'}
-                    </Link>
-                ))}
-            </nav>
+            }
+            navigation={
+                <AdminSectionNavigation
+                    label="Estado de recetas"
+                    currentUrl={page.url}
+                    activeHref={`/admin/inventory/recipes?view=${view}`}
+                    items={[
+                        {
+                            label: 'Activas',
+                            href: '/admin/inventory/recipes?view=active',
+                        },
+                        {
+                            label: 'Retiradas',
+                            href: '/admin/inventory/recipes?view=retired',
+                        },
+                    ]}
+                />
+            }
+        >
+            <Head title="Recetas" />
             {!recipes.data.length && (
-                <p role="status">
-                    {view === 'active'
-                        ? 'Todavía no hay recetas activas. Para registrar producción, se necesita una fórmula con ingredientes y salida esperada.'
-                        : 'No hay recetas retiradas.'}
-                </p>
+                <AdminEmptyState
+                    title={
+                        view === 'active'
+                            ? 'Todavía no hay recetas activas'
+                            : 'No hay recetas retiradas'
+                    }
+                    description={
+                        view === 'active'
+                            ? 'Para registrar producción, se necesita una fórmula con ingredientes y salida esperada.'
+                            : 'Las recetas que retires aparecen acá sin perder sus versiones.'
+                    }
+                />
             )}
-            {recipes.data.map((r) => (
-                <article
-                    key={r.id}
-                    className="rounded-xl border border-admin-border p-4"
-                >
-                    <Link
-                        className="text-lg font-semibold underline"
-                        href={`/admin/inventory/recipes/${r.id}`}
-                    >
-                        {r.name}
-                    </Link>
-                    <p>
-                        {r.versions_count}{' '}
-                        {r.versions_count === 1 ? 'versión' : 'versiones'} ·{' '}
-                        {r.is_active ? 'Activa' : 'Retirada'}
-                    </p>
-                </article>
-            ))}
+            <div className="grid gap-4 lg:grid-cols-2">
+                {recipes.data.map((r) => (
+                    <article key={r.id} className="admin-ui admin-panel border">
+                        <CardContent className="grid gap-2">
+                            <Link
+                                className="w-fit font-semibold text-admin-accent-text underline-offset-4 hover:underline"
+                                href={`/admin/inventory/recipes/${r.id}`}
+                            >
+                                {r.name}
+                            </Link>
+                            <p className="text-sm text-admin-text-secondary">
+                                {r.versions_count}{' '}
+                                {r.versions_count === 1
+                                    ? 'versión'
+                                    : 'versiones'}{' '}
+                                · {r.is_active ? 'Activa' : 'Retirada'}
+                            </p>
+                        </CardContent>
+                    </article>
+                ))}
+            </div>
             <PageLinks
                 path="/admin/inventory/recipes"
                 current={recipes.current_page}
                 last={recipes.last_page}
                 view={view}
             />
-        </section>
+        </AdminPageShell>
     );
 }
