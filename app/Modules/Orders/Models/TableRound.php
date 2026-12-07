@@ -23,17 +23,18 @@ use Illuminate\Support\Carbon;
  * @property Carbon $confirmed_at
  * @property string $idempotency_hash
  * @property string $fingerprint
+ * @property list<array{first_product_id: int, second_product_id: int, quantity: int}>|null $pizza_combinations
  */
 final class TableRound extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['table_session_id', 'sequence', 'kind', 'note', 'confirmed_by', 'confirmed_by_role', 'confirmed_at', 'idempotency_hash', 'fingerprint'];
+    protected $fillable = ['table_session_id', 'sequence', 'kind', 'note', 'confirmed_by', 'confirmed_by_role', 'confirmed_at', 'idempotency_hash', 'fingerprint', 'pizza_combinations'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['sequence' => 'integer', 'kind' => TableRoundKind::class, 'confirmed_by_role' => Role::class, 'confirmed_at' => 'datetime'];
+        return ['sequence' => 'integer', 'kind' => TableRoundKind::class, 'confirmed_by_role' => Role::class, 'confirmed_at' => 'datetime', 'pizza_combinations' => 'array'];
     }
 
     /** @return BelongsTo<TableSession, $this> */

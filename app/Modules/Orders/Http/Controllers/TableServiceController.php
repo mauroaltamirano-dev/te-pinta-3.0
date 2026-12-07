@@ -5,6 +5,7 @@ namespace App\Modules\Orders\Http\Controllers;
 use App\Modules\Identity\Models\User;
 use App\Modules\Orders\Actions\ConfirmTableRound;
 use App\Modules\Orders\Data\AssortedDozens;
+use App\Modules\Orders\Data\PizzaCombinations;
 use App\Modules\Orders\Enums\TableRoundKind;
 use App\Modules\Orders\Http\Requests\StoreTableRoundRequest;
 use App\Modules\Orders\Queries\TableServiceBoard;
@@ -43,6 +44,7 @@ final class TableServiceController
             roundKey: $request->validated('round_key'),
             actor: $this->actor($request),
             assortedDozens: AssortedDozens::fromArray($request->validated('assorted_dozens')),
+            pizzaCombinations: PizzaCombinations::fromArray($request->validated('pizza_combinations') ?: null),
         );
         $message = $round->kind === TableRoundKind::Void
             ? "Anulación (ronda {$round->sequence}) confirmada y enviada a cocina."

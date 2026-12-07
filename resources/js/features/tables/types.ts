@@ -2,6 +2,7 @@ import type {
     AdminAddonOption,
     AdminProductOption,
 } from '@/features/orders/admin-order-types';
+import type { PizzaCombination } from '@/features/orders/pizza-combinations';
 import type { PaymentMethod } from '@/features/orders/types';
 import type { FloorObstacle, FloorShape } from '@/features/restaurant/types';
 
@@ -55,6 +56,7 @@ export interface TableDetail {
               rounds: TableRoundView[];
               lines: TableLine[];
               has_assorted_dozens: boolean;
+              pizza_combinations: PizzaCombination[];
           })
         | null;
     products: AdminProductOption[];

@@ -6,6 +6,7 @@ use App\Core\Tenancy\RestaurantContext;
 use App\Modules\Identity\Models\User;
 use App\Modules\Orders\Data\AssortedDozens;
 use App\Modules\Orders\Data\OrderCheckoutData;
+use App\Modules\Orders\Data\PizzaCombinations;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\OrderCondition;
 use App\Modules\Orders\Enums\OrderSource;
@@ -22,6 +23,7 @@ use App\Modules\Orders\Models\TableSession;
 use App\Modules\Orders\Pricing\OrderPricingEngine;
 use App\Modules\Orders\Pricing\PricingLine;
 use App\Modules\Orders\Support\OrderDocuments;
+use App\Modules\Orders\Support\TablePizzaCombinations;
 use App\Modules\Restaurant\Queries\ServiceTables;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -50,7 +52,7 @@ final readonly class ConfirmTableRound
      * @param  array<int, array{addon_id: int, quantity: int}>  $addons
      * @param  int|null  $expectedSessionId  the open session the client was showing; null for a free table
      */
-    public function execute(int $diningTableId, ?int $expectedSessionId, TableRoundKind $kind, array $items, array $addons, ?string $note, string $roundKey, User $actor, ?AssortedDozens $assortedDozens = null): TableRound
+    public function execute(int $diningTableId, ?int $expectedSessionId, TableRoundKind $kind, array $items, array $addons, ?string $note, string $roundKey, User $actor, ?AssortedDozens $assortedDozens = null, ?PizzaCombinations $pizzaCombinations = null): TableRound
     {
         if (! $actor->canUsePos()) {
             throw new AuthorizationException('No tenés permiso para tomar mesas. Pedile acceso a un administrador.');
@@ -64,10 +66,14 @@ final readonly class ConfirmTableRound
         if ($note !== null && mb_strlen($note) > 300) {
             throw ValidationException::withMessages(['note' => 'La nota admite como máximo 300 caracteres.']);
         }
+        $pizzaCombinations?->requireHalvesIn($products);
         $hash = hash_hmac('sha256', 'table-round:'.$roundKey, (string) config('app.key'));
         $fingerprintData = [$diningTableId, $kind->value, $products, $extras, $note, $actor->id];
         if ($assortedDozens !== null) {
             $fingerprintData[] = $assortedDozens->toArray();
+        }
+        if ($pizzaCombinations !== null && $pizzaCombinations->selections !== []) {
+            $fingerprintData['pizza_combinations'] = $pizzaCombinations->selections;
         }
         $fingerprint = hash('sha256', json_encode($fingerprintData, JSON_THROW_ON_ERROR));
 
@@ -76,7 +82,7 @@ final readonly class ConfirmTableRound
         }
 
         try {
-            $round = DB::transaction(fn (): TableRound => $this->confirm($diningTableId, $expectedSessionId, $kind, $products, $extras, $note, $hash, $fingerprint, $actor, $assortedDozens));
+            $round = DB::transaction(fn (): TableRound => $this->confirm($diningTableId, $expectedSessionId, $kind, $products, $extras, $note, $hash, $fingerprint, $actor, $assortedDozens, $pizzaCombinations));
         } catch (QueryException $exception) {
             if ($exception->getCode() !== '23505' || ! ($existing = $this->replay($hash, $fingerprint))) {
                 throw $exception;
@@ -97,7 +103,7 @@ final readonly class ConfirmTableRound
      * @param  array<int, int>  $products
      * @param  array<int, int>  $extras
      */
-    private function confirm(int $tableId, ?int $expectedSessionId, TableRoundKind $kind, array $products, array $extras, ?string $note, string $hash, string $fingerprint, User $actor, ?AssortedDozens $assortedDozens = null): TableRound
+    private function confirm(int $tableId, ?int $expectedSessionId, TableRoundKind $kind, array $products, array $extras, ?string $note, string $hash, string $fingerprint, User $actor, ?AssortedDozens $assortedDozens = null, ?PizzaCombinations $pizzaCombinations = null): TableRound
     {
         $table = $this->tables->lock($tableId);
         if ($table === null) {
@@ -125,14 +131,14 @@ final readonly class ConfirmTableRound
             if (! $table['available']) {
                 throw ValidationException::withMessages(['table' => 'La mesa no está activa.']);
             }
-            $order = $this->createOrder->execute($this->orderData($products, $extras, $assortedDozens), OrderSource::Pos, $actor->id, kitchenTicket: false);
+            $order = $this->createOrder->execute($this->orderData($products, $extras, $assortedDozens, $pizzaCombinations), OrderSource::Pos, $actor->id, kitchenTicket: false);
             $session = TableSession::query()->create(['dining_table_id' => $tableId, 'order_id' => $order->id, 'waiter_id' => $actor->id, 'opened_at' => now()]);
             $names = [];
         } else {
             if ($session->waiter_id !== $actor->id && ! $actor->canOperateCashier()) {
                 throw new AuthorizationException('Solo el mozo de la mesa o caja pueden agregar pedidos a esta mesa. Pedile al mozo asignado o a caja que lo haga.');
             }
-            $names = $this->requote($session, $kind, $products, $extras, $actor);
+            $names = $this->requote($session, $kind, $products, $extras, $actor, $pizzaCombinations);
             $session->update(['bill_requested_at' => null, 'bill_requested_by' => null]);
         }
 
@@ -142,6 +148,7 @@ final readonly class ConfirmTableRound
             'kind' => $kind, 'note' => $note,
             'confirmed_by' => $actor->id, 'confirmed_by_role' => $actor->role(), 'confirmed_at' => now(),
             'idempotency_hash' => $hash, 'fingerprint' => $fingerprint,
+            'pizza_combinations' => $pizzaCombinations?->selections ?: null,
         ]);
         $names += $this->snapshotNames($session->order_id);
         foreach ($products as $productId => $quantity) {
@@ -164,7 +171,7 @@ final readonly class ConfirmTableRound
      * @param  array<int, int>  $extras
      * @return array<string, string> names of previously ordered lines, for void rounds
      */
-    private function requote(TableSession $session, TableRoundKind $kind, array $products, array $extras, User $actor): array
+    private function requote(TableSession $session, TableRoundKind $kind, array $products, array $extras, User $actor, ?PizzaCombinations $pizzaCombinations): array
     {
         $sign = $kind === TableRoundKind::Void ? -1 : 1;
         $totals = ['p' => [], 'a' => []];
@@ -208,6 +215,11 @@ final readonly class ConfirmTableRound
         if ($order->payment_status === PaymentStatus::Paid || $order->status->isClosed()) {
             throw ValidationException::withMessages(['table' => 'La cuenta de esta mesa ya no admite cambios.']);
         }
+        $activePairs = TablePizzaCombinations::outstanding(
+            $session->rounds()->orderBy('sequence')->get(['kind', 'pizza_combinations']),
+            $pizzaCombinations,
+            $kind,
+        );
         $quote = $this->pricing->quote(
             $quoteItems, OrderCondition::Cooked, $quoteAddons, DeliveryType::DineIn,
             retainedAssortedDozens: array_values($order->items()->where('pricing_mode', PricingMode::AssortedDozen)->with('compositions')->orderBy('id')->get()
@@ -221,9 +233,10 @@ final readonly class ConfirmTableRound
                         'product_id' => (int) $part->product_id, 'product_name' => $part->product_name, 'quantity' => (int) $part->quantity,
                     ])->values()->all(),
                 ))->all()),
+            pizzaCombinations: $activePairs,
         );
         $before = (int) $order->total;
-        $attributes = [...$this->quotes->totals($quote), 'edit_version' => $order->edit_version + 1];
+        $attributes = [...$this->quotes->totals($quote), 'edit_version' => $order->edit_version + 1, 'pizza_combinations' => $activePairs?->selections];
         if ($order->assorted_dozens !== null) {
             $remaining = array_filter($quote->lines, fn (PricingLine $line): bool => $line->pricingMode === PricingMode::AssortedDozen->value);
             if (count($remaining) !== $order->assorted_dozens['count']) {
@@ -272,7 +285,7 @@ final readonly class ConfirmTableRound
      * @param  array<int, int>  $products
      * @param  array<int, int>  $extras
      */
-    private function orderData(array $products, array $extras, ?AssortedDozens $assortedDozens): OrderCheckoutData
+    private function orderData(array $products, array $extras, ?AssortedDozens $assortedDozens, ?PizzaCombinations $pizzaCombinations): OrderCheckoutData
     {
         return new OrderCheckoutData(
             items: array_map(fn (int $id, int $quantity): array => ['product_id' => $id, 'quantity' => $quantity], array_keys($products), $products),
@@ -280,7 +293,7 @@ final readonly class ConfirmTableRound
             condition: OrderCondition::Cooked, deliveryType: DeliveryType::DineIn,
             deliveryPeriod: null, deliveryDate: null, deliveryTime: null, deliveryAddress: null, notes: null,
             customerId: null, customerName: null, customerPhone: null, customerPhoneNormalized: null, customerAddress: null,
-            paymentStatus: PaymentStatus::Unpaid, assortedDozens: $assortedDozens,
+            paymentStatus: PaymentStatus::Unpaid, assortedDozens: $assortedDozens, pizzaCombinations: $pizzaCombinations,
         );
     }
 

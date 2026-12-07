@@ -303,3 +303,29 @@ test('después de una respuesta perdida, repetir a propósito la misma ronda com
         ),
     ).toBe('2');
 });
+
+test('waiters can add one combined pizza without ringing two standalone halves', async ({
+    page,
+}) => {
+    prepareFloor();
+    tinker(String.raw`
+        $category = App\Modules\Products\Models\Category::create(['name' => 'Pizzas', 'slug' => 'pizzas', 'sort_order' => 90, 'is_active' => true]);
+        $product = function ($name, $price, $whole = null) use ($category) {
+            return App\Modules\Products\Models\Product::create(['category_id' => $category->id, 'pricing_family' => 'unit', 'name' => $name, 'slug' => Illuminate\Support\Str::slug($name), 'unit_price' => $price, 'half_dozen_price' => $price, 'dozen_price' => $price, 'sort_order' => 1, 'is_available' => true, 'pizza_whole_product_id' => $whole?->id]);
+        };
+        $product('Media muzza', 10000, $product('Muzza', 16000));
+        $product('Media especial', 11000, $product('Especial', 18000));
+    `);
+    await logIn(page, 'playwright-waiter@example.test');
+    await page.goto('/admin/tables');
+    await page.getByRole('link', { name: 'Mesa M1' }).click();
+    await page
+        .getByLabel('Primera media')
+        .selectOption({ label: 'Media muzza' });
+    await page
+        .getByLabel('Segunda media')
+        .selectOption({ label: 'Media especial' });
+    await page.getByRole('button', { name: 'Agregar pizza combinada' }).click();
+    await confirmRound(page, /Revisar ronda 1 \(2\)/);
+    await expect(page.getByTestId('table-total')).toHaveText(money(17000));
+});

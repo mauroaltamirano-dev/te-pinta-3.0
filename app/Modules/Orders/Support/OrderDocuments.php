@@ -41,8 +41,34 @@ final readonly class OrderDocuments
             'waiter' => $waiter->name,
             'added_by' => $actor->id === $waiter->id ? null : $round->confirmed_by_role->label().' '.$actor->name,
             'note' => $round->note,
-            'lines' => $round->items->map(fn ($item): array => ['name' => $item->name, 'quantity' => $item->quantity])->all(),
+            'lines' => $this->tableKitchenLines($round),
         ], $actor->id);
+    }
+
+    /** @return list<array{name: string, quantity: int}> */
+    private function tableKitchenLines(TableRound $round): array
+    {
+        /** @var array<array-key, array{name: string, quantity: int}> $lines */
+        $lines = [];
+        foreach ($round->items as $item) {
+            $key = $item->product_id === null ? 'addon'.$item->order_addon_id : 'product'.$item->product_id;
+            $lines[$key] = ['name' => $item->name, 'quantity' => $item->quantity];
+        }
+        foreach ($round->pizza_combinations ?? [] as $pair) {
+            $left = 'product'.$pair['first_product_id'];
+            $right = 'product'.$pair['second_product_id'];
+            $leftLine = $lines[$left] ?? null;
+            $rightLine = $lines[$right] ?? null;
+            if ($leftLine === null || $rightLine === null) {
+                throw new \LogicException('A paired pizza is missing its half products in the saved round.');
+            }
+            $count = $pair['quantity'];
+            $lines[] = ['name' => 'Pizza combinada: '.$leftLine['name'].' + '.$rightLine['name'], 'quantity' => $count];
+            $lines[$left] = ['name' => $leftLine['name'], 'quantity' => $leftLine['quantity'] - $count];
+            $lines[$right] = ['name' => $rightLine['name'], 'quantity' => $rightLine['quantity'] - $count];
+        }
+
+        return array_values(array_filter($lines, fn (array $line): bool => $line['quantity'] > 0));
     }
 
     /**

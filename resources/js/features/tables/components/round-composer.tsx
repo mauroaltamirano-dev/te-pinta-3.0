@@ -15,6 +15,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { changeAssortedSelection } from '@/features/orders/assorted-selection';
 import type { ProductSelection } from '@/features/orders/assorted-selection';
 import { AssortedDozenField } from '@/features/orders/components/assorted-dozen-field';
+import { PizzaCombinationField } from '@/features/orders/components/pizza-combination-field';
+import { pairedPizzaHalves } from '@/features/orders/pizza-combinations';
+import type { PizzaCombination } from '@/features/orders/pizza-combinations';
 import {
     filterBySubcategory,
     subcategoriesOf,
@@ -115,6 +118,7 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
     const [quantities, setQuantities] = useState<Record<string, number>>({});
     const [selection, setSelection] = useState<ProductSelection[]>([]);
     const [assortedCount, setAssortedCount] = useState(0);
+    const [pizzaPairs, setPizzaPairs] = useState<PizzaCombination[]>([]);
     const assortment =
         !session && kind === 'order' && assortedCount > 0
             ? { count: assortedCount, selection }
@@ -156,10 +160,117 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
     );
     const nextRound = (session?.rounds.length ?? 0) + 1;
 
+    const activePizzaPairs = session?.pizza_combinations ?? [];
+    const pizzaLabel = (id: number) =>
+        session?.lines.find((line) => line.product_id === id)?.name ??
+        detail.products.find((product) => product.id === id)?.name ??
+        'Media pizza';
+    const combinationChoices = detail.products.filter(
+        (product) =>
+            product.is_sellable !== false &&
+            product.pizza_whole_product_id != null &&
+            detail.products.some(
+                (candidate) =>
+                    candidate.id === product.pizza_whole_product_id &&
+                    candidate.is_sellable !== false,
+            ),
+    );
+
+    function changePizzaPair(left: number, right: number, delta: 1 | -1) {
+        const [first, second] = left < right ? [left, right] : [right, left];
+        const samePair = (pair: PizzaCombination) =>
+            (pair.first_product_id === first &&
+                pair.second_product_id === second) ||
+            (pair.first_product_id === second &&
+                pair.second_product_id === first);
+        const current = pizzaPairs.find(samePair);
+        const next = (current?.quantity ?? 0) + delta;
+
+        if (
+            first === second ||
+            next < 0 ||
+            (!current && pizzaPairs.length >= 50)
+        ) {
+            return false;
+        }
+
+        if (
+            kind === 'void' &&
+            next > (activePizzaPairs.find(samePair)?.quantity ?? 0)
+        ) {
+            return false;
+        }
+
+        if (
+            kind === 'order' &&
+            delta > 0 &&
+            ![first, second].every((id) =>
+                combinationChoices.some((choice) => choice.id === id),
+            )
+        ) {
+            return false;
+        }
+
+        const nextQuantities = { ...quantities };
+
+        for (const id of [first, second]) {
+            const option = available.find(
+                (value) => !value.addon && value.id === id,
+            );
+
+            if (!option) {
+                return false;
+            }
+
+            const quantity = (nextQuantities[option.key] ?? 0) + delta;
+
+            if (quantity > option.max || quantity < 0) {
+                return false;
+            }
+
+            if (quantity === 0) {
+                delete nextQuantities[option.key];
+            } else {
+                nextQuantities[option.key] = quantity;
+            }
+        }
+
+        setQuantities(nextQuantities);
+        setPizzaPairs(
+            current
+                ? pizzaPairs.flatMap((pair) =>
+                      pair !== current
+                          ? [pair]
+                          : next > 0
+                            ? [{ ...pair, quantity: next }]
+                            : [],
+                  )
+                : [
+                      ...pizzaPairs,
+                      {
+                          first_product_id: first,
+                          second_product_id: second,
+                          quantity: next,
+                      },
+                  ],
+        );
+
+        return true;
+    }
+
     function change(option: Option, delta: number) {
+        const paired = option.addon
+            ? 0
+            : pairedPizzaHalves(pizzaPairs, option.id);
+        const reserved =
+            option.addon || kind !== 'void'
+                ? 0
+                : pairedPizzaHalves(activePizzaPairs, option.id) - paired;
+        const max = option.max - reserved;
+
         if (!session && option.empanada) {
             const previous = quantities[option.key] ?? 0;
-            const next = Math.min(option.max, Math.max(0, previous + delta));
+            const next = Math.min(max, Math.max(paired, previous + delta));
             setSelection((current) =>
                 changeAssortedSelection(current, option.id, next - previous),
             );
@@ -167,8 +278,8 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
 
         setQuantities((current) => {
             const quantity = Math.min(
-                option.max,
-                Math.max(0, (current[option.key] ?? 0) + delta),
+                max,
+                Math.max(paired, (current[option.key] ?? 0) + delta),
             );
             const next = { ...current };
 
@@ -186,6 +297,7 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
         setKind(next);
         setSelection([]);
         setAssortedCount(0);
+        setPizzaPairs([]);
         setQuantities({});
         setGroup(null);
         setSubcategory('all');
@@ -206,6 +318,7 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
             lines,
             note.trim(),
             assortment,
+            pizzaPairs,
         ]);
 
         if (roundKey.current?.draft !== draft) {
@@ -233,6 +346,7 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
                 note: note.trim() === '' ? null : note.trim(),
                 round_key: roundKey.current.key,
                 assorted_dozens: assortment,
+                pizza_combinations: pizzaPairs,
             },
             {
                 preserveScroll: true,
@@ -240,6 +354,7 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
                     roundKey.current = null;
                     setSelection([]);
                     setAssortedCount(0);
+                    setPizzaPairs([]);
                     setQuantities({});
                     setNote('');
                     setKind('order');
@@ -426,6 +541,48 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
                     onChange={setAssortedCount}
                 />
             )}
+            <PizzaCombinationField
+                options={kind === 'order' ? combinationChoices : []}
+                pairs={pizzaPairs}
+                labelFor={pizzaLabel}
+                add={(left, right) => changePizzaPair(left, right, 1)}
+                remove={(index) => {
+                    const pair = pizzaPairs[index];
+
+                    if (pair) {
+                        changePizzaPair(
+                            pair.first_product_id,
+                            pair.second_product_id,
+                            -1,
+                        );
+                    }
+                }}
+            />
+            {kind === 'void' && activePizzaPairs.length > 0 && (
+                <fieldset className="my-3 grid gap-2 rounded-lg border border-border p-3">
+                    <legend className="px-1 text-sm font-medium">
+                        Anular pizzas combinadas
+                    </legend>
+                    {activePizzaPairs.map((pair) => (
+                        <Button
+                            key={`${pair.first_product_id}-${pair.second_product_id}`}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                                changePizzaPair(
+                                    pair.first_product_id,
+                                    pair.second_product_id,
+                                    1,
+                                )
+                            }
+                        >
+                            Anular: {pizzaLabel(pair.first_product_id)} +{' '}
+                            {pizzaLabel(pair.second_product_id)}
+                        </Button>
+                    ))}
+                </fieldset>
+            )}
             <Textarea
                 aria-label="Nota para cocina"
                 placeholder="Nota para cocina (opcional)"
@@ -488,6 +645,15 @@ export function RoundComposer({ detail }: { detail: TableDetail }) {
                     {assortment && (
                         <p className="text-sm">
                             Docenas surtidas: {assortment.count}
+                        </p>
+                    )}
+                    {pizzaPairs.length > 0 && (
+                        <p className="text-sm">
+                            Pizzas combinadas:{' '}
+                            {pizzaPairs.reduce(
+                                (sum, pair) => sum + pair.quantity,
+                                0,
+                            )}
                         </p>
                     )}
                     {kind === 'void' && session?.has_assorted_dozens && (

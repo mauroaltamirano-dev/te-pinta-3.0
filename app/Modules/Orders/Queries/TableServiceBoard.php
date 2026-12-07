@@ -13,6 +13,7 @@ use App\Modules\Orders\Models\OrderSetting;
 use App\Modules\Orders\Models\TableRound;
 use App\Modules\Orders\Models\TableRoundItem;
 use App\Modules\Orders\Models\TableSession;
+use App\Modules\Orders\Support\TablePizzaCombinations;
 use App\Modules\Restaurant\Queries\ServiceTables;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -71,6 +72,7 @@ final readonly class TableServiceBoard
                 'can_act' => $session->waiter_id === $viewer->id || $cashier,
                 'rounds' => $session->rounds->map(fn (TableRound $round): array => $this->round($round, $session))->all(),
                 'lines' => $this->lines($session),
+                'pizza_combinations' => TablePizzaCombinations::outstanding($session->rounds)->selections ?? [],
                 'has_assorted_dozens' => $session->order->items()->where('pricing_mode', PricingMode::AssortedDozen)->exists(),
             ],
             'products' => fn (): array => $loadCatalog()['products'],

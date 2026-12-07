@@ -228,6 +228,44 @@ final class TableServiceHttpTest extends TestCase
         $this->assertSame(0, $order->items()->where('pricing_mode', 'assorted_dozen')->count());
     }
 
+    public function test_table_pairs_stay_together_in_the_bill_and_can_only_be_voided_as_a_pair(): void
+    {
+        $sku = function (string $name, int $price, ?Product $whole = null): Product {
+            $product = $this->beer->replicate()->fill([
+                'name' => $name, 'slug' => strtolower(str_replace(' ', '-', $name)),
+                'unit_price' => $price, 'half_dozen_price' => $price, 'dozen_price' => $price,
+                'pizza_whole_product_id' => $whole?->id,
+            ]);
+            $product->save();
+
+            return $product;
+        };
+        $a = $sku('Media muzza', 10000, $sku('Muzza', 16000));
+        $b = $sku('Media especial', 11000, $sku('Especial', 18000));
+        $pair = ['first_product_id' => $a->id, 'second_product_id' => $b->id, 'quantity' => 1];
+        $items = [['product_id' => $a->id, 'quantity' => 1], ['product_id' => $b->id, 'quantity' => 1]];
+        $route = route('admin.tables.rounds.store', $this->table);
+        $this->actingAs($this->waiter)->post($route, [
+            'kind' => 'order', 'round_key' => (string) Str::uuid(), 'items' => $items, 'pizza_combinations' => [$pair],
+        ])->assertSessionHasNoErrors();
+        $session = TableSession::query()->sole();
+        $this->assertSame(17000, $session->order->total);
+        $this->assertSame([['name' => 'Pizza combinada: Media muzza + Media especial', 'quantity' => 1]], PrintJob::query()->sole()->payload['lines']);
+        $this->round($this->waiter, $this->table, [$this->beer->id => 1], session: $session->id)->assertSessionHasNoErrors();
+        $this->assertSame(21000, $session->order->fresh()->total);
+        $this->round($this->waiter, $this->table, [$a->id => 1], session: $session->id, kind: 'void')->assertSessionHasErrors('pizza_combinations');
+        $this->post($route, [
+            'kind' => 'void', 'round_key' => (string) Str::uuid(), 'expected_session_id' => $session->id,
+            'items' => [['product_id' => $this->beer->id, 'quantity' => 1]], 'pizza_combinations' => [$pair],
+        ])->assertSessionHasErrors('pizza_combinations');
+        $this->assertSame(2, $session->rounds()->count());
+        $this->post($route, [
+            'kind' => 'void', 'round_key' => (string) Str::uuid(), 'expected_session_id' => $session->id, 'items' => $items, 'pizza_combinations' => [$pair],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(4000, $session->order->fresh()->total);
+        $this->assertNull($session->order->fresh()->pizza_combinations);
+    }
+
     public function test_another_waiter_cannot_act_on_the_table_but_a_cashier_adds_a_marked_round(): void
     {
         $this->round($this->waiter, $this->table, [$this->salteña->id => 6]);
