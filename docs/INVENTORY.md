@@ -114,6 +114,12 @@ When it happens: on the first transition of an order to `delivered`, `OrderDeliv
 - `delivered → cancelled` emits `OrderDeliveryCancelled`, which writes exact opposite movements and original-linked layers (never current valuation). Duplicate cancellation is idempotent; redelivery after reversal is rejected.
 - Known limitation: cancelling an order of food already served returns stock it may not physically recover. Preparation cancellation, refund, waste and real returns are not distinguished yet. A planned rework makes consumption non-blocking (roadmap O-07).
 
+## Physical availability in Sell
+
+`GET /admin/inventory/sales-stock` is private, not cacheable, and available only with Sell permissions (`orders.view` and `orders.manage`). It returns only product IDs, availability kind and whole units for currently sellable products in the current restaurant; there are no item IDs, costs, or movement details.
+
+A current formula consuming exactly one counted component per sale shows a direct available count. Other formulas show the minimum whole-unit capacity allowed by their components (using their base-unit quantities); shared ingredients are not reserved or allocated across product cards. Negative stock shows zero available; missing or invalid formulas and explicit no-stock configurations are not interpreted as zero. The Sell catalog refreshes every five seconds while visible and after returning to the tab. It preserves the draft, marks failed refreshes without erasing the last count, and never changes delivery, pricing, or stock-write rules.
+
 ## Current product costing
 
 `/admin/inventory/costing` estimates what a product would cost **today**. It is not historical COGS, profit, cashflow or an order snapshot, and it writes nothing (no movements, consumption, transactions or ledger entries).

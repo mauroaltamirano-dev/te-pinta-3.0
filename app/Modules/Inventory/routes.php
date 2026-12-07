@@ -10,9 +10,11 @@ use App\Modules\Inventory\Http\Controllers\ProductInventoryConsumptionController
 use App\Modules\Inventory\Http\Controllers\ProductionController;
 use App\Modules\Inventory\Http\Controllers\PurchasePresentationController;
 use App\Modules\Inventory\Http\Controllers\RecipeController;
+use App\Modules\Inventory\Http\Controllers\SalesStockController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/inventory', [InventoryController::class, 'index'])->middleware('can:inventory.view')->name('inventory.index');
+Route::get('/inventory/sales-stock', SalesStockController::class)->middleware(['can:orders.view', 'can:orders.manage'])->name('inventory.sales-stock');
 Route::post('/inventory/categories', [InventoryCategoryController::class, 'store'])->middleware('can:inventory.manage')->name('inventory.categories.store');
 Route::match(['put', 'patch'], '/inventory/categories/{inventoryCategory}', [InventoryCategoryController::class, 'update'])->middleware('can:inventory.manage')->name('inventory.categories.update');
 Route::post('/inventory/items', [InventoryItemController::class, 'store'])->middleware('can:inventory.manage')->name('inventory.items.store');

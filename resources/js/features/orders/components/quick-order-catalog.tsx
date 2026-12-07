@@ -6,8 +6,11 @@ import {
     subcategoriesOf,
 } from '@/features/products/subcategory-filter';
 import { formatMoney } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { AdminProductOption } from '../admin-order-types';
 import type { AdminOrderDraft } from '../hooks/use-admin-order-draft';
+import type { SalesStock } from '../hooks/use-sales-stock';
+import { useSalesStock } from '../hooks/use-sales-stock';
 
 export function QuickOrderCatalog({
     products,
@@ -18,6 +21,7 @@ export function QuickOrderCatalog({
     draft: AdminOrderDraft;
     today: string;
 }) {
+    const { stockByProduct, stale } = useSalesStock();
     const categories = useMemo(
         () =>
             Array.from(
@@ -145,6 +149,16 @@ export function QuickOrderCatalog({
                 </span>
             </div>
 
+            {stale && (
+                <p
+                    role="status"
+                    className="mb-3 text-xs text-admin-text-secondary"
+                >
+                    No se pudo actualizar el stock. Los valores visibles son los
+                    últimos consultados.
+                </p>
+            )}
+
             {products.length === 0 ? (
                 <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-admin-border text-center text-admin-text-secondary">
                     No hay productos disponibles para vender.
@@ -199,6 +213,9 @@ export function QuickOrderCatalog({
                                         ? `${product.category.name} · ${product.subcategory.name}`
                                         : product.category.name}
                                 </span>
+                                <SalesStockBadge
+                                    stock={stockByProduct[product.id]}
+                                />
                                 <div
                                     className={`mt-auto grid w-full gap-1 pt-2 sm:gap-2 sm:pt-3 ${product.pricing_family === 'empanada' ? 'grid-cols-3' : 'grid-cols-1'}`}
                                     aria-label={`Agregar ${product.name} al pedido`}
@@ -243,5 +260,43 @@ function subcategoryOption(product: AdminProductOption) {
             ...product.subcategory,
             key: product.subcategory.id,
         }
+    );
+}
+
+const stockNumber = new Intl.NumberFormat('es-AR');
+
+function SalesStockBadge({ stock }: { stock?: SalesStock }) {
+    if (!stock) {
+        return null;
+    }
+
+    const empty = stock.units === '0';
+    let label = 'Stock sin configurar';
+
+    if (stock.kind === 'untracked') {
+        label = 'Sin control de stock';
+    } else if (empty) {
+        label = 'Sin stock';
+    } else if (stock.units !== null) {
+        const units = stockNumber.format(BigInt(stock.units));
+        label =
+            stock.kind === 'counted'
+                ? units + (stock.units === '1' ? ' disponible' : ' disponibles')
+                : 'Hasta ' + units + ' por insumos';
+    }
+
+    return (
+        <p
+            className={cn(
+                'mt-2 max-w-full rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
+                empty
+                    ? 'bg-danger-subtle text-danger'
+                    : stock.kind === 'counted'
+                      ? 'bg-success-subtle text-success'
+                      : 'bg-admin-surface-raised text-admin-text-secondary',
+            )}
+        >
+            {label}
+        </p>
     );
 }
