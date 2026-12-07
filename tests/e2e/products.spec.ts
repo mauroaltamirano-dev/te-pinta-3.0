@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/test';
 
@@ -232,4 +233,45 @@ test('administrador crea, edita y cambia la disponibilidad de un producto', asyn
     await expect(
         editedCard.getByText('No disponible', { exact: true }),
     ).toBeVisible();
+});
+
+test('a pizza half is saved with a whole pizza and marked for staff sales', async ({
+    page,
+}) => {
+    execFileSync(
+        'php',
+        [
+            'artisan',
+            'tinker',
+            '--execute',
+            String.raw`
+        $category = App\Modules\Products\Models\Category::create(['name' => 'Pizzas', 'slug' => 'pizzas', 'sort_order' => 90, 'is_active' => true]);
+        App\Modules\Products\Models\Product::create(['category_id' => $category->id, 'pricing_family' => 'unit', 'name' => 'Especial de horno', 'slug' => 'especial-de-horno', 'unit_price' => 18000, 'half_dozen_price' => 18000, 'dozen_price' => 18000, 'sort_order' => 1, 'is_available' => true]);
+    `,
+        ],
+        { stdio: 'pipe' },
+    );
+    await logInAsAdministrator(page);
+    await page.goto('/admin/settings/products');
+    await page.getByRole('button', { name: 'Pizzas', exact: true }).click();
+    await page.getByRole('button', { name: 'Agregar producto' }).click();
+    const form = page.getByRole('dialog', { name: 'Agregar producto' });
+    await form
+        .getByLabel('Nombre', { exact: true })
+        .fill('Media especial de horno');
+    await form.locator('#product-pricing-family').click();
+    await page.getByRole('option', { name: 'Precio por unidad' }).click();
+    await form
+        .getByLabel('Corresponde a una pizza entera')
+        .selectOption({ label: 'Especial de horno' });
+    await form.getByLabel('Precio de la media pizza').fill('10000');
+    await form.getByRole('button', { name: 'Crear producto' }).click();
+    await expect(form).toBeHidden();
+    const half = page
+        .locator('[data-slot="card"]')
+        .filter({
+            has: page.getByRole('heading', { name: 'Media especial de horno' }),
+        });
+    await expect(half.getByText('Solo venta del local')).toBeVisible();
+    await expect(half).toContainText(/10[.\s]000/);
 });

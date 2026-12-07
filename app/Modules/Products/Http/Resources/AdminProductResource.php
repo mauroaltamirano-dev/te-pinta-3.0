@@ -20,6 +20,7 @@ final class AdminProductResource extends JsonResource
             'id' => $this->id,
             'category_id' => $this->category_id,
             'subcategory_id' => $this->subcategory_id,
+            'pizza_whole_product_id' => $this->pizza_whole_product_id,
             'pricing_family' => $pricingFamily->value,
             'name' => $this->name,
             'slug' => $this->slug,

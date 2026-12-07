@@ -25,6 +25,7 @@ export function ProductCard({
 }: ProductCardProps) {
     const vegetarian = isVegetarian(product.tags);
     const isEmpanada = product.pricing_family === 'empanada';
+    const isHalfPizza = product.pizza_whole_product_id !== null;
 
     return (
         <Card className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 gap-x-4 rounded-[0.5rem] border-admin-border bg-admin-surface px-4 py-3 text-admin-text-primary shadow-none md:grid-cols-[auto_minmax(0,1fr)_minmax(11rem,auto)_auto]">
@@ -52,8 +53,13 @@ export function ProductCard({
                 <p className="mt-0.5 truncate text-xs text-admin-text-secondary">
                     {location}
                 </p>
-                {(vegetarian || !product.is_available) && (
+                {(vegetarian || !product.is_available || isHalfPizza) && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {isHalfPizza && (
+                            <Badge variant="secondary">
+                                Solo venta del local
+                            </Badge>
+                        )}
                         {vegetarian && (
                             <Badge variant="secondary">Vegetariano</Badge>
                         )}
@@ -67,7 +73,11 @@ export function ProductCard({
             {/* The dozen is the only empanada price an operator enters; unit and half dozen derive from it. */}
             <dl className="col-span-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs md:col-span-1">
                 <dt className="text-admin-text-secondary">
-                    {isEmpanada ? 'Docena cocinada' : 'Precio por unidad'}
+                    {isEmpanada
+                        ? 'Docena cocinada'
+                        : isHalfPizza
+                          ? 'Precio de media pizza'
+                          : 'Precio por unidad'}
                 </dt>
                 <dd className="text-right text-sm font-semibold tabular-nums">
                     {formatMoney(
@@ -97,16 +107,18 @@ export function ProductCard({
                     <Pencil data-icon="inline-start" />
                     Editar producto
                 </Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-admin-accent-text"
-                    onClick={() => onFeature(product)}
-                >
-                    <Megaphone className="size-4" aria-hidden="true" />
-                    Destacar
-                </Button>
+                {!isHalfPizza && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-admin-accent-text"
+                        onClick={() => onFeature(product)}
+                    >
+                        <Megaphone className="size-4" aria-hidden="true" />
+                        Destacar
+                    </Button>
+                )}
                 <Link
                     href={`/admin/inventory/product-consumption/${product.id}`}
                     className="text-xs text-admin-text-secondary underline underline-offset-2 hover:text-admin-text-primary"

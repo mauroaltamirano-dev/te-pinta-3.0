@@ -14,7 +14,7 @@ final class PublicProductCatalogController
 {
     public function __invoke(Request $request): JsonResponse
     {
-        $products = Product::query()
+        $products = Product::query()->storefront()
             ->select('products.*')
             ->join('categories', 'categories.id', '=', 'products.category_id')
             ->where('products.is_available', true)

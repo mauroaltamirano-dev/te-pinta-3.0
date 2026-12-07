@@ -15,7 +15,10 @@ use Throwable;
 
 final class UpdateProduct
 {
-    public function __construct(private readonly RecalculateEmpanadaUnitPrices $unitPrices) {}
+    public function __construct(
+        private readonly RecalculateEmpanadaUnitPrices $unitPrices,
+        private readonly ResolvePizzaHalfProduct $pizzaHalves,
+    ) {}
 
     public function execute(Product $product, ProductData $data, ?UploadedFile $image): Product
     {
@@ -30,6 +33,7 @@ final class UpdateProduct
 
         try {
             DB::transaction(function () use ($product, $data, $newImagePath, $removeImage): void {
+                $product = Product::query()->lockForUpdate()->findOrFail($product->id);
                 // An empanada keeps its stored unit price unless its dozen changes or it becomes an empanada.
                 $unitPrice = $data->unitPrice ?? ($product->pricing_family === ProductPricingFamily::Empanada && $product->dozen_price === $data->dozenPrice
                     ? $product->unit_price
@@ -37,6 +41,7 @@ final class UpdateProduct
                 $product->update([
                     'category_id' => $data->categoryId,
                     'subcategory_id' => $data->subcategoryId,
+                    'pizza_whole_product_id' => $this->pizzaHalves->execute($data, $product),
                     'pricing_family' => $data->pricingFamily,
                     'name' => $data->name,
                     'slug' => $data->slug ?? $product->slug,

@@ -39,6 +39,7 @@ interface ProductFormData {
     /** Empty: no subcategory. */
     subcategory_id: string;
     pricing_family: 'empanada' | 'unit';
+    pizza_whole_product_id: string;
     tags: number[];
     unit_price: string;
     dozen_price: string;
@@ -52,6 +53,7 @@ interface ProductFormDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     product: Product | null;
+    products: Product[];
     categories: ProductCategory[];
     tags: ProductTag[];
     defaultCategoryId: number | null;
@@ -65,6 +67,7 @@ export function ProductFormDialog({
     open,
     onOpenChange,
     product,
+    products,
     categories,
     tags,
     defaultCategoryId,
@@ -78,6 +81,8 @@ export function ProductFormDialog({
         long_description: product?.long_description ?? '',
         public_ingredients: product?.public_ingredients ?? '',
         pricing_family: product?.pricing_family ?? 'empanada',
+        pizza_whole_product_id:
+            product?.pizza_whole_product_id?.toString() ?? '',
         category_id:
             product?.category_id.toString() ??
             defaultCategoryId?.toString() ??
@@ -103,6 +108,14 @@ export function ProductFormDialog({
         (subcategory) =>
             subcategory.is_active || subcategory.id === product?.subcategory_id,
     );
+    const wholePizzaOptions = products.filter(
+        (candidate) =>
+            candidate.id !== product?.id &&
+            candidate.pricing_family === 'unit' &&
+            candidate.pizza_whole_product_id === null &&
+            candidate.category_id.toString() === form.data.category_id,
+    );
+    const isHalfPizza = form.data.pizza_whole_product_id !== '';
     const imageInputRef = useRef<HTMLInputElement>(null);
     const removeButtonRef = useRef<HTMLButtonElement>(null);
     const deleteConfirmationRef = useRef<HTMLDivElement>(null);
@@ -602,6 +615,69 @@ export function ProductFormDialog({
                                 </SelectItem>
                             </SelectContent>
                         </Select>
+                        {(form.data.pricing_family === 'unit' ||
+                            isHalfPizza) && (
+                            <FormField
+                                id="whole-pizza-product"
+                                label="Corresponde a una pizza entera"
+                                error={form.errors.pizza_whole_product_id}
+                            >
+                                <select
+                                    id="whole-pizza-product"
+                                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                    value={form.data.pizza_whole_product_id}
+                                    aria-describedby={
+                                        form.errors.pizza_whole_product_id
+                                            ? 'whole-pizza-help whole-pizza-product-error'
+                                            : 'whole-pizza-help'
+                                    }
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'pizza_whole_product_id',
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    <option value="">
+                                        Producto normal (sin vincular)
+                                    </option>
+                                    {isHalfPizza &&
+                                        !wholePizzaOptions.some(
+                                            (option) =>
+                                                option.id.toString() ===
+                                                form.data
+                                                    .pizza_whole_product_id,
+                                        ) && (
+                                            <option
+                                                value={
+                                                    form.data
+                                                        .pizza_whole_product_id
+                                                }
+                                                disabled
+                                            >
+                                                Pizza entera no disponible
+                                            </option>
+                                        )}
+                                    {form.data.pricing_family === 'unit' &&
+                                        wholePizzaOptions.map((option) => (
+                                            <option
+                                                key={option.id}
+                                                value={option.id}
+                                            >
+                                                {option.name}
+                                            </option>
+                                        ))}
+                                </select>
+                                <p
+                                    id="whole-pizza-help"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    Vinculá la pizza entera para vender este
+                                    producto como media, solo en el local.
+                                    Configurá su consumo físico por separado.
+                                </p>
+                            </FormField>
+                        )}
                     </fieldset>
 
                     <fieldset className="grid gap-3 rounded-lg border border-border/80 p-4">
@@ -620,7 +696,11 @@ export function ProductFormDialog({
                             {form.data.pricing_family === 'unit' ? (
                                 <PriceField
                                     id="unit-price"
-                                    label="Unidad"
+                                    label={
+                                        isHalfPizza
+                                            ? 'Precio de la media pizza'
+                                            : 'Unidad'
+                                    }
                                     value={form.data.unit_price}
                                     error={form.errors.unit_price}
                                     onChange={(value) =>

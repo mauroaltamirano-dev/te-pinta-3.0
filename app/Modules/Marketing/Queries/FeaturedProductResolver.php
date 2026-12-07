@@ -35,6 +35,7 @@ final readonly class FeaturedProductResolver
                 ->whereNull('ends_at')
                 ->orWhere('ends_at', '>', $instant))
             ->whereHas('product', fn (Builder $product) => $product
+                ->whereNull('products.pizza_whole_product_id')
                 ->whereNull('products.deleted_at')
                 ->where('products.is_available', true)
                 ->whereHas('category', fn (Builder $category) => $category
@@ -68,7 +69,7 @@ final readonly class FeaturedProductResolver
             return 'product_deleted';
         }
 
-        if (! $product->is_available) {
+        if (! $product->is_available || $product->pizza_whole_product_id !== null) {
             return 'product_unavailable';
         }
 

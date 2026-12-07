@@ -11,7 +11,7 @@ final class SelectableFeaturedProducts
     /** @return Builder<Product> */
     public function query(): Builder
     {
-        return Product::query()
+        return Product::query()->storefront()
             ->where('is_available', true)
             ->whereHas('category', fn (Builder $category) => $category->where('is_active', true));
     }

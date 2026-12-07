@@ -13,7 +13,7 @@ final class PublicProductDetailController
 {
     public function __invoke(Request $request, string $slug): Response
     {
-        $product = Product::query()
+        $product = Product::query()->storefront()
             ->where('slug', $slug)
             ->whereHas('category', fn ($query) => $query->where('is_active', true))
             ->with(['category', 'subcategory', 'tags' => fn ($query) => $query->orderBy('name')])

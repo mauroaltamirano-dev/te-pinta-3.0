@@ -338,6 +338,7 @@ export default function Products({
                     open={productDialogOpen}
                     onOpenChange={setProductDialogOpen}
                     product={editingProduct}
+                    products={products}
                     categories={categories}
                     tags={tags}
                     defaultCategoryId={activeCategory?.id ?? null}

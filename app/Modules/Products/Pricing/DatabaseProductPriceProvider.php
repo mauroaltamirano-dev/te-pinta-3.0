@@ -55,6 +55,7 @@ final readonly class DatabaseProductPriceProvider implements ProductPriceProvide
     public function productsForSaleBySlugs(array $productSlugs, bool $isCooked): array
     {
         $products = Product::query()
+            ->storefront()
             ->whereIn('slug', array_values(array_unique($productSlugs)))
             ->where('is_available', true)
             ->whereHas('category', fn ($query) => $query->where('is_active', true))

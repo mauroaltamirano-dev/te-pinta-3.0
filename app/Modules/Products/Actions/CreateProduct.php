@@ -17,6 +17,7 @@ final class CreateProduct
     public function __construct(
         private readonly UniqueSlug $uniqueSlug,
         private readonly RecalculateEmpanadaUnitPrices $unitPrices,
+        private readonly ResolvePizzaHalfProduct $pizzaHalves,
     ) {}
 
     public function execute(ProductData $data, ?UploadedFile $image): Product
@@ -32,6 +33,7 @@ final class CreateProduct
                 $product = Product::query()->create([
                     'category_id' => $data->categoryId,
                     'subcategory_id' => $data->subcategoryId,
+                    'pizza_whole_product_id' => $this->pizzaHalves->execute($data),
                     'pricing_family' => $data->pricingFamily,
                     'name' => $data->name,
                     'slug' => $data->slug ?? $this->uniqueSlug->for('products', $data->name),

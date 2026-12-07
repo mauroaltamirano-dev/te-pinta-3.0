@@ -35,6 +35,7 @@ final class UpdateProductRequest extends FormRequest
             'tags' => ['sometimes', 'array', 'max:50'],
             'tags.*' => ['required', 'integer', 'distinct', 'exists:tags,id'],
             'pricing_family' => ['required', Rule::enum(ProductPricingFamily::class)],
+            'pizza_whole_product_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             // The empanada unit price is derived from its dozen (EmpanadaUnitPrice) and never accepted from the client.
             'unit_price' => [Rule::requiredIf(! $isEmpanada), Rule::prohibitedIf($isEmpanada), 'nullable', ...$money],
             // The empanada half dozen is six derived units; a unit product stores its unit price.

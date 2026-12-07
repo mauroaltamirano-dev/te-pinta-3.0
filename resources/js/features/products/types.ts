@@ -31,6 +31,7 @@ export interface Product {
     image_url: string | null;
     category_id: number;
     subcategory_id: number | null;
+    pizza_whole_product_id: number | null;
     pricing_family: 'empanada' | 'unit';
     tags: ProductTag[];
     unit_price: number;

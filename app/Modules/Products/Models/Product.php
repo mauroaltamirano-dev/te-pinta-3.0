@@ -3,6 +3,7 @@
 namespace App\Modules\Products\Models;
 
 use App\Modules\Products\Enums\ProductPricingFamily;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property int $category_id
  * @property int|null $subcategory_id
+ * @property int|null $pizza_whole_product_id
  * @property ProductPricingFamily $pricing_family
  * @property string $name
  * @property string $slug
@@ -30,7 +32,7 @@ final class Product extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'category_id', 'subcategory_id', 'pricing_family', 'name', 'slug', 'description', 'long_description', 'public_ingredients', 'image_path', 'sort_order',
+        'category_id', 'subcategory_id', 'pizza_whole_product_id', 'pricing_family', 'name', 'slug', 'description', 'long_description', 'public_ingredients', 'image_path', 'sort_order',
         'unit_price', 'half_dozen_price', 'dozen_price', 'is_available',
     ];
 
@@ -38,12 +40,19 @@ final class Product extends Model
     {
         return [
             'pricing_family' => ProductPricingFamily::class,
+            'pizza_whole_product_id' => 'integer',
             'sort_order' => 'integer',
             'unit_price' => 'integer',
             'half_dozen_price' => 'integer',
             'dozen_price' => 'integer',
             'is_available' => 'boolean',
         ];
+    }
+
+    /** @param Builder<Product> $query */
+    public function scopeStorefront(Builder $query): void
+    {
+        $query->whereNull('products.pizza_whole_product_id');
     }
 
     /** @return BelongsTo<Category, $this> */

@@ -117,6 +117,10 @@ Retired inputs (rows kept, never read): `order_settings.combined_dozen_cooked_pr
 
 Each product has an explicit `pricing_family`: `empanada` or `unit`. It is never inferred from category, slug or name. `unit` products are priced `quantity × unit_price` with no grouping and no raw discount.
 
+### Staff-only standalone half pizza
+
+Under **Catálogo → Productos**, create a unit-priced product for the half and link it to its whole pizza in the same category. The price entered on the linked product is the fixed price for a separately ordered half. The catalog, direct storefront pages, public checkout and featured products exclude these variants. Configure the half's own physical consumption before delivering orders that include it; the whole pizza's consumption or selling price is not copied.
+
 ### House assorted dozen (Docena surtida)
 
 Set its fixed price in **Configuración → Docena surtida**. A price of zero disables new assortments. In staff orders and at the counter, explicitly select how many assortments were ordered. Each uses the first 12 selected units in entry order, from products with **Tipo de precio: Empanada**. Saving a new setting or making a non-economic edit does not change a saved quote. An economic edit keeps and revalidates the selection order and re-quotes at the current configured price. On a staff edit, omitting `assorted_dozens` preserves the saved selection; send explicit `null` to remove it.
