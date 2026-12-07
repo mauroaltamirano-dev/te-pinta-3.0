@@ -66,8 +66,12 @@ export function PriceSummary({
                                     ] ??
                                         line.format ??
                                         line.pricingMode}
-                                    {(line.format ?? line.pricingMode) !==
-                                        'assorted_dozen' &&
+                                    {![
+                                        'assorted_dozen',
+                                        'combined_pizza',
+                                    ].includes(
+                                        line.format ?? line.pricingMode ?? '',
+                                    ) &&
                                     (line.name ?? line.productName)
                                         ? ` ${line.name ?? line.productName}`
                                         : ''}

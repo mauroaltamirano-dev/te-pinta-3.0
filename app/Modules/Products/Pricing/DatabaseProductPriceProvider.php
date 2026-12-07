@@ -110,6 +110,7 @@ final readonly class DatabaseProductPriceProvider implements ProductPriceProvide
                 cookedUnitPrice: $product->unit_price,
                 cookedHalfDozenPrice: $product->half_dozen_price,
                 cookedDozenPrice: $product->dozen_price,
+                pizzaWholeProductId: $product->pizza_whole_product_id,
             );
         })->values()->all();
     }

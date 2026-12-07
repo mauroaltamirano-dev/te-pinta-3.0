@@ -9,11 +9,13 @@ import type {
 } from '../admin-order-types';
 import { changeAssortedSelection } from '../assorted-selection';
 import { postJson } from '../http';
+import { adjustPizzaHalves, pairedPizzaHalves } from '../pizza-combinations';
 import type { PriceQuote } from '../types';
 
 const createInitialDraft = (today: string): AdminOrderForm => ({
     items: [],
     assorted_dozens: null,
+    pizza_combinations: [],
     addons: [],
     condition: 'cooked',
     customer_id: null,
@@ -67,6 +69,7 @@ export function useAdminOrderDraft(
     const initialPreviewKey = JSON.stringify({
         items: initialDraft.items,
         assorted_dozens: initialDraft.assorted_dozens,
+        pizza_combinations: initialDraft.pizza_combinations,
         addons: initialDraft.addons,
         condition: initialDraft.condition,
         delivery_type: initialDraft.delivery_type,
@@ -92,6 +95,7 @@ export function useAdminOrderDraft(
         () => ({
             items: form.data.items,
             assorted_dozens: form.data.assorted_dozens,
+            pizza_combinations: form.data.pizza_combinations,
             addons: form.data.addons,
             condition: form.data.condition,
             delivery_type: form.data.delivery_type,
@@ -101,6 +105,7 @@ export function useAdminOrderDraft(
         [
             form.data.items,
             form.data.assorted_dozens,
+            form.data.pizza_combinations,
             form.data.addons,
             form.data.condition,
             form.data.delivery_type,
@@ -175,6 +180,15 @@ export function useAdminOrderDraft(
             120,
             Math.max(0, (found?.quantity ?? 0) + increment),
         );
+
+        if (quantity < pairedPizzaHalves(form.data.pizza_combinations, id)) {
+            notifySubmissionFailure(
+                'Quitá la pizza combinada antes de quitar una de sus mitades.',
+            );
+
+            return;
+        }
+
         const items =
             quantity <= 0
                 ? form.data.items.filter((item) => item.product_id !== id)
@@ -209,6 +223,81 @@ export function useAdminOrderDraft(
     };
 
     const removeProduct = (id: number) => changeProduct(id, -120);
+    const pizzaOptions = products.filter(
+        (product) =>
+            product.is_sellable !== false &&
+            product.pizza_whole_product_id != null &&
+            products.some(
+                (whole) =>
+                    whole.id === product.pizza_whole_product_id &&
+                    whole.is_sellable !== false,
+            ),
+    );
+    const addPizzaCombination = (left: number, right: number) => {
+        if (
+            left === right ||
+            ![left, right].every((id) =>
+                pizzaOptions.some((choice) => choice.id === id),
+            )
+        ) {
+            return false;
+        }
+
+        const [first, second] = left < right ? [left, right] : [right, left];
+        const pair = {
+            first_product_id: first,
+            second_product_id: second,
+            quantity: 1,
+        };
+        const items = adjustPizzaHalves(form.data.items, pair, 1);
+
+        if (items.length > 50 || items.some((item) => item.quantity > 120)) {
+            notifySubmissionFailure(
+                'El pedido alcanzó el máximo de productos o unidades.',
+            );
+
+            return false;
+        }
+
+        const recorded = form.data.pizza_combinations.find(
+            (item) =>
+                item.first_product_id === first &&
+                item.second_product_id === second,
+        );
+        form.setData((data) => ({
+            ...data,
+            items,
+            pizza_combinations: recorded
+                ? data.pizza_combinations.map((item) =>
+                      item === recorded
+                          ? { ...item, quantity: item.quantity + 1 }
+                          : item,
+                  )
+                : [...data.pizza_combinations, pair],
+        }));
+
+        return true;
+    };
+    const removePizzaCombination = (index: number) => {
+        const pair = form.data.pizza_combinations[index];
+
+        if (!pair) {
+            return;
+        }
+
+        form.setData((data) => ({
+            ...data,
+            items: adjustPizzaHalves(data.items, { ...pair, quantity: 1 }, -1),
+            pizza_combinations: data.pizza_combinations.flatMap(
+                (candidate, position) =>
+                    position !== index
+                        ? [candidate]
+                        : candidate.quantity > 1
+                          ? [{ ...candidate, quantity: candidate.quantity - 1 }]
+                          : [],
+            ),
+        }));
+    };
 
     const changeAddon = (id: number, increment: number) => {
         const found = form.data.addons.find((item) => item.addon_id === id);
@@ -435,6 +524,15 @@ export function useAdminOrderDraft(
             max: assortedMax,
             price: assortedDozenPrice,
             onChange: setAssortedCount,
+        },
+        pizzaCombinations: {
+            options: pizzaOptions,
+            pairs: form.data.pizza_combinations,
+            labelFor: (id: number) =>
+                products.find((product) => product.id === id)?.name ??
+                'Media pizza',
+            add: addPizzaCombination,
+            remove: removePizzaCombination,
         },
         removeProduct,
         changeAddon,

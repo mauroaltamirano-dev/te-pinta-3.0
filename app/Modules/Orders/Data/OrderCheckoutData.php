@@ -14,6 +14,7 @@ use App\Modules\Orders\Support\OrderBusinessDate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final readonly class OrderCheckoutData
 {
@@ -44,6 +45,7 @@ final readonly class OrderCheckoutData
         public bool $quick = false,
         public ?AssortedDozens $assortedDozens = null,
         public bool $removeAssortedDozens = false,
+        public ?PizzaCombinations $pizzaCombinations = null,
     ) {}
 
     /** @param array<int, array{product_id: int, quantity: int}>|null $resolvedItems
@@ -88,6 +90,7 @@ final readonly class OrderCheckoutData
             assortedDozens: AssortedDozens::fromArray($assortedDozens),
             removeAssortedDozens: ! $public && $assortedDozens === null
                 && array_key_exists('assorted_dozens', $request->validated()),
+            pizzaCombinations: $public ? null : PizzaCombinations::fromArray($request->validated('pizza_combinations')),
         );
     }
 
@@ -95,6 +98,9 @@ final readonly class OrderCheckoutData
     {
         $dineIn = $this->deliveryType === DeliveryType::DineIn;
         $public = $source === OrderSource::PublicCheckout;
+        if ($public && $this->pizzaCombinations !== null) {
+            throw ValidationException::withMessages(['pizza_combinations' => 'Esta opción solo está disponible para pedidos del local.']);
+        }
         if ($this->quick) {
             Validator::make([
                 'source' => $source->value,
@@ -146,7 +152,7 @@ final readonly class OrderCheckoutData
     {
         $payload = get_object_vars($this);
         // Preserve the fingerprint of public checkout requests submitted before assorted dozens.
-        unset($payload['idempotencyKey'], $payload['assortedDozens'], $payload['removeAssortedDozens']);
+        unset($payload['idempotencyKey'], $payload['assortedDozens'], $payload['removeAssortedDozens'], $payload['pizzaCombinations']);
 
         return hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
     }

@@ -121,6 +121,8 @@ Each product has an explicit `pricing_family`: `empanada` or `unit`. It is never
 
 Under **Catálogo → Productos**, create a unit-priced product for the half and link it to its whole pizza in the same category. The price entered on the linked product is the fixed price for a separately ordered half. The catalog, direct storefront pages, public checkout and featured products exclude these variants. Configure the half's own physical consumption before delivering orders that include it; the whole pizza's consumption or selling price is not copied.
 
+A staff order or counter draft can explicitly combine two different linked halves into one pizza. The charge is half the sum of the current whole-pizza prices, while a separate half still costs its own configured unit price. The pair needs prices that make a whole number of pesos together. The saved price line uses `combined_pizza` and identifies both half-product SKUs in its composition. The kitchen prints the pairing; inventory consumes the two existing half recipes rather than the whole products.
+
 ### House assorted dozen (Docena surtida)
 
 Set its fixed price in **Configuración → Docena surtida**. A price of zero disables new assortments. In staff orders and at the counter, explicitly select how many assortments were ordered. Each uses the first 12 selected units in entry order, from products with **Tipo de precio: Empanada**. Saving a new setting or making a non-economic edit does not change a saved quote. An economic edit keeps and revalidates the selection order and re-quotes at the current configured price. On a staff edit, omitting `assorted_dozens` preserves the saved selection; send explicit `null` to remove it.

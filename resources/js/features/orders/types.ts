@@ -47,7 +47,12 @@ export interface CartAddonLine {
 }
 export interface PriceQuoteLine {
     format?:
-        'unit' | 'half_dozen' | 'dozen' | 'combined_dozen' | 'assorted_dozen';
+        | 'unit'
+        | 'half_dozen'
+        | 'dozen'
+        | 'combined_dozen'
+        | 'assorted_dozen'
+        | 'combined_pizza';
     pricingMode?: string;
     name?: string;
     productName?: string | null;

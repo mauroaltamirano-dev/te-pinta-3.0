@@ -5,6 +5,7 @@ namespace App\Modules\Orders\Pricing;
 use App\Core\Contracts\ProductPriceProvider;
 use App\Core\Data\SellableProductPrice;
 use App\Modules\Orders\Data\AssortedDozens;
+use App\Modules\Orders\Data\PizzaCombinations;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\DiscountType;
 use App\Modules\Orders\Enums\OrderCondition;
@@ -31,6 +32,7 @@ final readonly class OrderPricingEngine
         ?int $discountValue = null,
         ?AssortedDozens $assortedDozens = null,
         array $retainedAssortedDozens = [],
+        ?PizzaCombinations $pizzaCombinations = null,
     ): OrderPriceQuote {
         $quantities = [];
 
@@ -69,6 +71,9 @@ final readonly class OrderPricingEngine
         }
         if ($assortedDozens !== null) {
             $lines = [...$lines, ...$this->assortedDozenLines($assortedDozens, $products, $quantities)];
+        }
+        if ($pizzaCombinations !== null && $pizzaCombinations->selections !== []) {
+            $lines = [...$lines, ...$this->combinedPizzaLines($pizzaCombinations, $products, $quantities)];
         }
         $combinedLines = [];
 
@@ -299,6 +304,56 @@ final readonly class OrderPricingEngine
                 productName: 'Docena surtida', composition: $composition,
             );
         }, array_values($parts));
+    }
+
+    /**
+     * @param  array<int, SellableProductPrice>  $products
+     * @param  array<int, int>  $quantities
+     * @return list<PricingLine>
+     */
+    private function combinedPizzaLines(PizzaCombinations $combinations, array $products, array &$quantities): array
+    {
+        $wholeIds = [];
+        foreach ($combinations->selections as $selection) {
+            foreach ([$selection['first_product_id'], $selection['second_product_id']] as $id) {
+                if (isset($products[$id]->pizzaWholeProductId)) {
+                    $wholeIds[$products[$id]->pizzaWholeProductId] = true;
+                }
+            }
+        }
+        $wholeProducts = $this->productPrices->productsForSale(array_keys($wholeIds), true);
+        $lines = [];
+        foreach ($combinations->selections as $selection) {
+            $first = $products[$selection['first_product_id']] ?? null;
+            $second = $products[$selection['second_product_id']] ?? null;
+            $count = $selection['quantity'];
+            $left = $wholeProducts[$first->pizzaWholeProductId ?? 0] ?? null;
+            $right = $wholeProducts[$second->pizzaWholeProductId ?? 0] ?? null;
+            if ($first === null || $second === null || $first->id === $second->id || $count < 1
+                || $left === null || $right === null || $left->pizzaWholeProductId !== null || $right->pizzaWholeProductId !== null
+                || $left->pricingFamily !== 'unit' || $right->pricingFamily !== 'unit'
+                || ($quantities[$first->id] ?? 0) < $count || ($quantities[$second->id] ?? 0) < $count) {
+                throw ValidationException::withMessages(['pizza_combinations' => 'Cada pizza combinada necesita dos medias pizzas distintas, vinculadas y agregadas al pedido.']);
+            }
+            $sum = $left->unitPrice + $right->unitPrice;
+            if ($sum % 2 !== 0) {
+                throw ValidationException::withMessages(['pizza_combinations' => 'Ajustá los precios de las pizzas enteras para que la combinada tenga un precio en pesos enteros.']);
+            }
+            $price = intdiv($sum, 2);
+            $quantities[$first->id] -= $count;
+            $quantities[$second->id] -= $count;
+            $lines[] = new PricingLine(
+                pricingMode: 'combined_pizza', quantity: $count, unitsCount: $count,
+                unitPrice: $price, lineTotal: $price * $count, cookedUnitPrice: $price, cookedLineTotal: $price * $count,
+                rawDiscount: 0, regularPriceTotal: $price * $count, savings: 0, productName: 'Pizza combinada',
+                composition: [
+                    ['product_id' => $first->id, 'product_name' => $first->name, 'quantity' => $count],
+                    ['product_id' => $second->id, 'product_name' => $second->name, 'quantity' => $count],
+                ],
+            );
+        }
+
+        return $lines;
     }
 
     private function productLine(

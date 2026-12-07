@@ -54,6 +54,12 @@ final readonly class OrderDocuments
         $now = $this->businessDate->today();
         $units = [];
         foreach ($order->items()->with('compositions')->orderBy('id')->get() as $item) {
+            if ($item->getRawOriginal('pricing_mode') === PricingMode::CombinedPizza->value) {
+                $flavors = $item->compositions->pluck('product_name')->implode(' + ');
+                $units['pizza'.$item->id] = ['name' => 'Pizza combinada: '.$flavors, 'quantity' => $item->quantity];
+
+                continue;
+            }
             // The kitchen counts flavors: a combined dozen adds each of its parts to that flavor's units.
             $parts = $item->compositions->isNotEmpty()
                 ? $item->compositions->sortBy('id')->map(fn ($part): array => [$part->product_id, $part->product_name, $part->quantity])->all()

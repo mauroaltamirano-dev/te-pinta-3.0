@@ -15,5 +15,6 @@ final readonly class SellableProductPrice
         public int $cookedUnitPrice,
         public int $cookedHalfDozenPrice,
         public int $cookedDozenPrice,
+        public ?int $pizzaWholeProductId = null,
     ) {}
 }

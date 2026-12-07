@@ -4,6 +4,7 @@ namespace App\Modules\Orders\Http\Controllers;
 
 use App\Modules\Orders\Actions\CalculateOrderPrice;
 use App\Modules\Orders\Data\AssortedDozens;
+use App\Modules\Orders\Data\PizzaCombinations;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\DiscountType;
 use App\Modules\Orders\Enums\OrderCondition;
@@ -26,6 +27,7 @@ final class OrderPricingController
             $request->validated('discount_type') === null ? null : DiscountType::from($request->validated('discount_type')),
             $request->validated('discount_value'),
             AssortedDozens::fromArray($request->validated('assorted_dozens')),
+            pizzaCombinations: PizzaCombinations::fromArray($request->validated('pizza_combinations')),
         );
 
         return response()->json(['data' => $quote->toArray()]);

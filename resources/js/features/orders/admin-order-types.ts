@@ -1,4 +1,5 @@
 import type { AssortedDozens } from './assorted-selection';
+import type { PizzaCombination } from './pizza-combinations';
 import type {
     DeliveryPeriod,
     DeliveryType,
@@ -19,6 +20,7 @@ export interface AdminProductOption {
     /** A filter only; null when the product has none or it is inactive. */
     subcategory: { id: number; name: string; sort_order: number } | null;
     pricing_family: 'empanada' | 'unit';
+    pizza_whole_product_id?: number | null;
     unit_price: number;
     half_dozen_price: number;
     dozen_price: number;
@@ -43,6 +45,7 @@ export interface AdminAddonOption {
 
 export interface AdminOrderForm {
     assorted_dozens: AssortedDozens | null;
+    pizza_combinations: PizzaCombination[];
     items: Array<{ product_id: number; quantity: number }>;
     addons: Array<{ addon_id: number; quantity: number }>;
     condition: OrderCondition;

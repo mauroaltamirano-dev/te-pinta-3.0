@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { AdminProductOption } from '../admin-order-types';
 import type { AdminOrderDraft } from '../hooks/use-admin-order-draft';
 import { AssortedDozenField } from './assorted-dozen-field';
+import { PizzaCombinationField } from './pizza-combination-field';
 import { PriceSummary } from './price-summary';
 
 export function QuickOrderDraftPanel({
@@ -141,6 +142,7 @@ export function QuickOrderDraftPanel({
                 )}
 
                 <AssortedDozenField {...draft.assortedDozen} />
+                <PizzaCombinationField {...draft.pizzaCombinations} />
                 <div className="mt-5">
                     <PriceSummary
                         quote={draft.quote}

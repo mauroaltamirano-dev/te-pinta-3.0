@@ -59,6 +59,7 @@ export const pricingModeLabels: Record<string, string> = {
     dozen: 'Docena',
     combined_dozen: 'Docena combinada',
     assorted_dozen: 'Docena surtida',
+    combined_pizza: 'Pizza combinada',
 };
 
 export const orderStatuses = Object.keys(orderStatusLabels) as OrderStatus[];

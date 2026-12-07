@@ -4,6 +4,7 @@ namespace App\Modules\Orders\Http\Requests;
 
 use App\Modules\Customers\Support\PhoneNormalizer;
 use App\Modules\Orders\Data\AssortedDozens;
+use App\Modules\Orders\Data\PizzaCombinations;
 use App\Modules\Orders\Enums\DeliveryPeriod;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\DiscountType;
@@ -24,6 +25,7 @@ trait ValidatesOrderCheckout
 
         $rules = [
             ...AssortedDozens::rules(),
+            ...($public ? ['pizza_combinations' => ['prohibited']] : PizzaCombinations::rules()),
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:product_id,quantity'],
             'items.*.product_id' => ['required', 'integer', 'distinct'],

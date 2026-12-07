@@ -4,6 +4,7 @@ namespace App\Modules\Orders\Actions;
 
 use App\Modules\Orders\Data\AssortedDozens;
 use App\Modules\Orders\Data\OrderCheckoutData;
+use App\Modules\Orders\Data\PizzaCombinations;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\OrderSource;
 use App\Modules\Orders\Enums\OrderStatus;
@@ -67,8 +68,12 @@ final readonly class UpdateOrder
             $assortedDozens = $data->assortedDozens
                 ?? ($data->removeAssortedDozens ? null : AssortedDozens::fromArray($locked->assorted_dozens));
             $assortmentChanged = $locked->assorted_dozens !== $assortedDozens?->toArray();
+            $pizzaCombinations = $data->pizzaCombinations ?? PizzaCombinations::fromArray($locked->pizza_combinations);
+            $pizzaSnapshot = $pizzaCombinations?->selections ?: null;
+            $pizzaCombinationsChanged = $locked->pizza_combinations !== $pizzaSnapshot;
             $economicChange = $oldItems !== $newItems
                 || $assortmentChanged
+                || $pizzaCombinationsChanged
                 || $oldAddons !== $newAddons
                 || $locked->condition !== $data->condition
                 || $locked->delivery_type !== $data->deliveryType
@@ -97,11 +102,12 @@ final readonly class UpdateOrder
                     $data->discountType,
                     $data->discountValue,
                     $assortedDozens,
+                    pizzaCombinations: $pizzaCombinations,
                 )
                 : null;
             $paymentTotal = $economicChange ? $quote->total : $beforeTotal;
             $payment = $this->payments->forTotal($paymentTotal, $data->paymentStatus, $data->paymentMethod);
-            $changedFields = $this->changedFields($locked, $data, $status, $payment['status'], $payment['method'], $oldItems, $newItems, $oldAddons, $newAddons, $assortmentChanged);
+            $changedFields = $this->changedFields($locked, $data, $status, $payment['status'], $payment['method'], $oldItems, $newItems, $oldAddons, $newAddons, $assortmentChanged, $pizzaCombinationsChanged);
 
             $customerAttributes = [];
             if ($data->customerId !== $locked->customer_id || ($locked->customer_id === null && ($data->customerName !== $locked->customer_name_snapshot || $data->customerPhone !== $locked->customer_phone_snapshot))) {
@@ -132,7 +138,7 @@ final readonly class UpdateOrder
                 // Current sellability is deliberately revalidated here. Historical unavailable
                 // selections can survive only while the economic selection remains unchanged.
                 assert($quote !== null);
-                $attributes = [...$attributes, ...$this->quotes->totals($quote), 'assorted_dozens' => $assortedDozens?->toArray()];
+                $attributes = [...$attributes, ...$this->quotes->totals($quote), 'assorted_dozens' => $assortedDozens?->toArray(), 'pizza_combinations' => $pizzaSnapshot];
                 $locked->update($attributes);
                 $this->quotes->execute($locked, $quote, true);
             } else {
@@ -198,7 +204,7 @@ final readonly class UpdateOrder
      * @param  array<int, int>  $newAddons
      * @return array<int, string>
      */
-    private function changedFields(Order $order, OrderCheckoutData $data, OrderStatus $status, PaymentStatus $paymentStatus, ?PaymentMethod $paymentMethod, array $oldItems, array $newItems, array $oldAddons, array $newAddons, bool $assortmentChanged): array
+    private function changedFields(Order $order, OrderCheckoutData $data, OrderStatus $status, PaymentStatus $paymentStatus, ?PaymentMethod $paymentMethod, array $oldItems, array $newItems, array $oldAddons, array $newAddons, bool $assortmentChanged, bool $pizzaCombinationsChanged): array
     {
         $changes = [];
         $comparisons = [
@@ -206,6 +212,7 @@ final readonly class UpdateOrder
                 || ($order->customer_id === null && ($order->customer_name_snapshot !== $data->customerName || $order->customer_phone_snapshot !== $data->customerPhone)),
             'items' => $oldItems !== $newItems,
             'assorted_dozens' => $assortmentChanged,
+            'pizza_combinations' => $pizzaCombinationsChanged,
             'addons' => $oldAddons !== $newAddons,
             'condition' => $order->condition !== $data->condition,
             'delivery_type' => $order->delivery_type !== $data->deliveryType,
