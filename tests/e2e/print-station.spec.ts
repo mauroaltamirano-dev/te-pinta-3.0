@@ -130,6 +130,14 @@ test('la estación imprime cada comanda una vez, sin precios, y reimprime a pedi
     await expect(page.getByTestId('station-state')).toHaveText('Imprimiendo');
     await expect(page.getByText('Impreso ·')).toBeVisible();
 
+    const printedJob = page.getByRole('listitem').filter({
+        has: page.getByText('Impreso ·'),
+    });
+    await expect(
+        printedJob.getByText(/Comanda · Mostrador · TP-\d+/),
+    ).toBeVisible();
+    await expect(printedJob.getByText('3 × Bebida individual')).toBeVisible();
+
     const [ticket] = await printed();
     expect(await printed()).toHaveLength(1);
     expect(ticket).toContain('Mostrador');

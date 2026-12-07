@@ -18,7 +18,31 @@ function jobLabel(job: PrintJob): string {
             ? ` · Ronda ${job.payload.round}`
             : '';
 
-    return `${kind} · ${job.payload.title}${round}${job.reprint ? ' · reimpresión' : ''}`;
+    const order =
+        job.payload.order && job.payload.order !== job.payload.title
+            ? ` · ${job.payload.order}`
+            : '';
+
+    return `${kind} · ${job.payload.title}${order}${round}${job.reprint ? ' · reimpresión' : ''}`;
+}
+
+function JobContents({ job }: { job: PrintJob }) {
+    if (job.kind !== 'kitchen_ticket' || job.payload.lines.length === 0) {
+        return null;
+    }
+
+    const preview = job.payload.lines
+        .slice(0, 3)
+        .map((line) => `${line.quantity} × ${line.name}`)
+        .join(' · ');
+    const remaining = job.payload.lines.length - 3;
+
+    return (
+        <span className="block text-sm wrap-anywhere text-admin-text-secondary">
+            {preview}
+            {remaining > 0 && ` · +${remaining} más`}
+        </span>
+    );
 }
 
 function time(iso: string | null): string {
@@ -199,6 +223,7 @@ export default function PrintStation({ restaurant }: { restaurant: string }) {
                                         <span className="text-admin-text-primary">
                                             {jobLabel(job)} ·{' '}
                                             {time(job.claimed_at)}
+                                            <JobContents job={job} />
                                         </span>
                                         <span className="flex gap-2">
                                             <Button
@@ -242,6 +267,7 @@ export default function PrintStation({ restaurant }: { restaurant: string }) {
                                     >
                                         <span className="min-w-0 text-admin-text-primary">
                                             {jobLabel(job)}
+                                            <JobContents job={job} />
                                             <span className="block text-sm text-admin-text-tertiary">
                                                 {STATUS_LABELS[job.status]} ·{' '}
                                                 {time(
