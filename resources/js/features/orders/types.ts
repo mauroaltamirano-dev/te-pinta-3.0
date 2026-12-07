@@ -118,6 +118,7 @@ export interface CreatedOrderResponse {
 }
 export interface AdminOrder {
     id: string;
+    table_code?: string | null;
     customer: { id: number; name: string | null } | null;
     customer_name: string | null;
     source: OrderSource;

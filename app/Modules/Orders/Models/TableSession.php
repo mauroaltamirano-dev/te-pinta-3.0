@@ -4,6 +4,7 @@ namespace App\Modules\Orders\Models;
 
 use App\Modules\Identity\Models\User;
 use App\Modules\Orders\Enums\TableSessionStatus;
+use App\Modules\Restaurant\Models\DiningTable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $dining_table_id
+ * @property-read DiningTable|null $diningTable
  * @property int $order_id
  * @property int $waiter_id
  * @property TableSessionStatus $status
@@ -37,6 +39,12 @@ final class TableSession extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /** @return BelongsTo<DiningTable, $this> */
+    public function diningTable(): BelongsTo
+    {
+        return $this->belongsTo(DiningTable::class);
     }
 
     /** @return BelongsTo<User, $this> */

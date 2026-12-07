@@ -20,6 +20,7 @@ final class AdminOrderResource extends JsonResource
             'id' => $this->public_id,
             'customer' => $this->customer_id === null ? null : ['id' => $this->customer_id, 'name' => $this->customer_name_snapshot],
             'customer_name' => $this->customer_name_snapshot,
+            'table_code' => $this->whenLoaded('tableSession', fn () => $this->resource->tableSession?->diningTable?->code),
             'source' => $this->source->value,
             'status' => $this->status->value,
             'payment_status' => $this->payment_status->value,

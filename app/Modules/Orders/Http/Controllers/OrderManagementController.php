@@ -73,6 +73,7 @@ final class OrderManagementController
         $orders = Order::query()->with([
             'items.compositions',
             'toppings',
+            'tableSession.diningTable',
         ])
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('public_id', 'ilike', "%{$search}%")

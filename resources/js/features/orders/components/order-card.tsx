@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +12,7 @@ import {
 import type { AdminOrder, OrdersView } from '@/features/orders/types';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { OrderEditButton } from './order-edit-button';
 import { OrderPaymentToggle, OrderStatusSelect } from './order-quick-controls';
 
 interface OrderCardProps {
@@ -25,6 +26,14 @@ function unitsLabel(units: number): string {
 }
 
 export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
+    const permissions = usePage().props.auth?.permissions ?? [];
+    const canEdit =
+        permissions.includes('orders.manage') &&
+        order.status !== 'delivered' &&
+        order.status !== 'cancelled';
+    const recipient = order.table_code
+        ? `Mesa ${order.table_code}`
+        : formatOrderCustomer(order);
     const deliveryMoment = order.delivery_time
         ? order.delivery_time.slice(0, 5)
         : formatDeliveryPeriod(order.delivery_period);
@@ -32,7 +41,7 @@ export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
     return (
         <article
             data-testid="order-card"
-            aria-label={`Pedido ${order.id} de ${formatOrderCustomer(order)}`}
+            aria-label={`Pedido ${order.id} de ${recipient}`}
             className={cn(
                 'min-w-0 overflow-hidden rounded-lg border border-admin-border bg-admin-surface',
                 view === 'grid' && 'flex h-full flex-col',
@@ -58,7 +67,7 @@ export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
 
                 <div className="flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0">
-                        {order.customer !== null ? (
+                        {!order.table_code && order.customer !== null ? (
                             <Link
                                 href={`/admin/customers/${order.customer.id}`}
                                 className={cn(
@@ -67,11 +76,11 @@ export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
                                     view === 'list' && 'text-base leading-snug',
                                 )}
                             >
-                                {formatOrderCustomer(order)}
+                                {recipient}
                             </Link>
                         ) : (
                             <p className="font-semibold text-admin-text-primary">
-                                {formatOrderCustomer(order)}
+                                {recipient}
                             </p>
                         )}
                         <button
@@ -218,6 +227,9 @@ export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <OrderPaymentToggle order={order} />
+                    {canEdit && (
+                        <OrderEditButton orderId={order.id} closed={false} />
+                    )}
                     <Button
                         type="button"
                         variant="outline"

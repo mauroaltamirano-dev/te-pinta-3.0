@@ -233,6 +233,10 @@ Orders builds every printable document in `Support/OrderDocuments.php` and emits
 | A public order leaves `pending_confirmation` for any status except `cancelled` (status control or full edit) | `kitchen_ticket` | `order:{id}:kitchen` | Same as above; later status changes print nothing |
 | A cashier role prints a table bill | `bill` | `order:{id}:bill:v{edit_version}` | Units per product with their price (per unit, or per pack with its detail such as "1 docena"; a dozen line's `order_items.quantity` counts dozens, the bill prints `units_count`; a combined dozen prints "Docena combinada" with its flavors as detail, e.g. "6 Dulce, 6 Salteña"), totals and "Documento no válido como factura" |
 
+## Admin order list
+
+The order list labels genuine table orders with the code of their linked dining table, including historical closed sessions, and leaves orders without a table on the customer/channel presentation. Staff with order-management permission can open the existing edit page directly from an open card; closed orders do not gain a direct edit action and retain their existing correction authorization.
+
 ## Admin quick order
 
 `/admin` is the quick-order screen ([ADR 0001](decisions/0001-admin-home-is-quick-order.md)); `/admin/orders/create` is the full-page alternative.

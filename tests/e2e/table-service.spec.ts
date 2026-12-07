@@ -152,6 +152,16 @@ test('el mozo abre la mesa, comanda dos rondas de 6 salteñas y caja cobra la do
     await expect(page.getByRole('link', { name: 'Mesa M1' })).toContainText(
         'Libre',
     );
+
+    await page.goto('/admin/orders?group=delivered');
+    const order = page.getByTestId('order-card').filter({
+        hasText: 'Mesa M1',
+    });
+    await expect(order).toHaveCount(1);
+    await expect(order).not.toContainText('sin cliente asociado');
+    await expect(
+        order.getByRole('link', { name: 'Editar pedido' }),
+    ).toHaveCount(0);
 });
 
 test('una mesa de otro mozo se ve pero no se carga', async ({ page }) => {

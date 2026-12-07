@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -41,6 +42,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property DiscountType|null $discount_type
  * @property int|null $discount_value
  * @property int|numeric-string $discount_amount
+ * @property-read TableSession|null $tableSession
  * @property OrderSource $source
  * @property OrderCondition $condition
  * @property DeliveryType $delivery_type
@@ -152,6 +154,12 @@ final class Order extends Model implements PublicIdentifier
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return HasOne<TableSession, $this> */
+    public function tableSession(): HasOne
+    {
+        return $this->hasOne(TableSession::class);
     }
 
     /** @return HasMany<OrderItem, $this> */

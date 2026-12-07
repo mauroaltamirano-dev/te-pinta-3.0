@@ -941,3 +941,29 @@ test('Pedidos ofrece un solo Nuevo pedido y el formulario largo como modo avanza
         page.getByRole('heading', { name: 'Nuevo pedido' }),
     ).toHaveCount(0);
 });
+
+test('an open order has a direct edit action in both views', async ({
+    page,
+}, info) => {
+    await logIn(page);
+    const orderId = await createOrder(
+        page,
+        scenarioCustomerName(info, 'Cliente edición directa'),
+    );
+
+    for (const view of ['grid', 'list']) {
+        await page.goto(`/admin/orders?search=${orderId}&view=${view}`);
+        const card = page.getByTestId('order-card');
+        await expect(
+            card.getByRole('link', { name: 'Editar pedido' }),
+        ).toHaveAttribute('href', `/admin/orders/${orderId}/edit`);
+        await expect(
+            card.getByRole('button', { name: 'Ver comprobante' }),
+        ).toBeVisible();
+    }
+
+    await page
+        .getByRole('link', { name: 'Editar pedido', exact: true })
+        .click();
+    await expect(page).toHaveURL(`/admin/orders/${orderId}/edit`);
+});
