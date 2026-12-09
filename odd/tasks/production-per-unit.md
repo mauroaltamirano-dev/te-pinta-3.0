@@ -1,0 +1,16 @@
+# Scale per-unit production without rewriting stock history
+Branch fix/production-per-unit; baseline 00f8eab6c789; delivery local only (ask-on-risk).
+Forecast: one cohesive high-risk production behavior, approximately 430 authored lines; isolated PostgreSQL, focused PHP, Playwright, app checks.
+## Specs
+- S1. "yo quiero armar una receta para 1 empanada así puedo cargar exactamente cuantas emapnadas hice, no siempre voy hacer 24 unidades, puedo hacer más o menos" — opt-in per-unit formula on the sealed version; 24 and 10 whole units scale all movements and valuation, with real count as the one production quantity. Keep batch recipe yield/consumption unchanged.
+- S2. "corrige bien todo eso" and "primero revisemos bien así puedo ajustar el stock real de las emapnadas y rellenos" — trace inventory cost from consumed quantities and physical balance valuation; reproduce with 70g, $20,000 per 2.5 kg and $1,926/12 wrappers; explain safe count reconciliation. No rewrite of lot #7/other history, deployment, remote access, or operations on business data.
+- S3. "lo hacemos después a esto igual" — defer the unified catalog/stock/recipe onboarding.
+## Tasks
+- T1 [S1–S2] per-unit production, historical integrity and operator verification; inline fallback (required explorer model unavailable before spawn); in progress.
+- T2 [S3] unified setup workflow; deferred by owner, not authorized in this unit.
+## Log
+- L1 (2026-12-08): hazlo, corrige bien todo eso, aparte, podríamos simplificar un poco el sistema de carga? porque es un quilombo, cuando creamos un producto, allí mismo deberíamos poder crear el insumo físico consumible, y todo, cargarle la receta correspondiente, etc etc, porque sino tenemos que entrar a 3 o 4 pestañas distintas para sacar 1 solo producto y es un quilombo y tardamos mucho aparte de que es confuso, lo hacemos después a esto igual, primero revisemos bien así puedo ajustar el stock real de las emapnadas y rellenos
+- Baseline 00f8eab6c789 is the last verified production source; use a separate worktree, preserve dirty main. Exact ODD explorer model gpt-6.1-luna was rejected as unknown before any worker started (delegation_unavailable, mode: solo).
+- T1 RED: two tests failed on baseline; formula was charged once (721 vs 17,292 expected), and weight output was not rejected for the new mode. GREEN: focused 25 PHP tests/209 assertions (includes final unit-cost display), Inventory suite 208 tests/1,538 assertions, fixed-yield legacy differential identical (2 tests/45 assertions on both), isolated migration apply/down/up before opt-in, Playwright desktop/mobile 2/2, Vite build and TypeScript/PHPStan passed. Changed-file ESLint and Prettier passed. Repository ESLint has two existing errors in the unchanged Products page (same blob as base); full PHP sweep pending.
+- Risk item 1: changes the persisted formula contract and stock allocations. Database guards validate one-unit recipe identity, whole-unit output and expected movement multiset, preserving defaults and reversal rules. The additive migration does not recost existing stock; rollback refuses to erase opted-in history. Scoped local changes only; no live data touched.
+- Narrow whole-peso rounding remains existing behavior: a 17,292-peso run of 24 displays 721 pesos per unit (expected direct total, not a cost rewrite for the original user lot).

@@ -38,6 +38,7 @@ export interface RecipeVersion {
     recipe_name_snapshot: string;
     is_active: boolean;
     is_sealed: boolean;
+    scale_by_output: boolean;
     output_inventory_item_id: number;
     output_unit_id: number;
     expected_output_quantity: string;

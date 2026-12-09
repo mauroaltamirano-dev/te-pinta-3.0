@@ -61,9 +61,7 @@ test('administrator versions a recipe, transfers actual production cost and reve
             .getByLabel('Insumo 1', { exact: true })
             .selectOption({ label: names[index] });
         await page.getByLabel('Cantidad 1', { exact: true }).fill('1');
-        await page
-            .getByLabel('Precio 1', { exact: true })
-            .fill(String(price));
+        await page.getByLabel('Precio 1', { exact: true }).fill(String(price));
         await page
             .getByRole('button', { name: 'Confirmar compra', exact: true })
             .click();
@@ -148,6 +146,59 @@ test('administrator versions a recipe, transfers actual production cost and reve
     await expect(
         page.getByRole('article', { name: names[2], exact: true }),
     ).toContainText('0 g');
+
+    // A count recipe is configured once even when the finished quantity changes.
+    const assembledName = `Empanada armada ${suffix}`;
+    await page
+        .getByRole('button', { name: 'Nuevo insumo', exact: true })
+        .click();
+    const assembled = page.getByRole('dialog', { name: 'Nuevo insumo' });
+    await assembled.getByLabel('Nombre', { exact: true }).fill(assembledName);
+    await assembled
+        .getByLabel('Categoría', { exact: true })
+        .selectOption({ label: categoryName });
+    await assembled.getByLabel('Clasificación').selectOption('finished');
+    await assembled.getByLabel('Tipo de medida').selectOption('count');
+    await assembled
+        .getByRole('checkbox', { name: 'Salida de producción', exact: true })
+        .check();
+    await assembled.getByRole('button', { name: 'Guardar insumo' }).click();
+    await expect(assembled).toBeHidden();
+
+    await page.goto('/admin/inventory/recipes/create');
+    await page.getByLabel('Nombre de la receta').fill(assembledName);
+    await page
+        .getByLabel('Item producido')
+        .selectOption({ label: assembledName });
+    await page.getByLabel('Cómo se usa la receta').selectOption('unit');
+    await expect(
+        page.getByLabel('Salida esperada', { exact: true }),
+    ).toBeHidden();
+    await page
+        .getByLabel('Ingrediente 1', { exact: true })
+        .selectOption({ label: `${names[0]} · ${categoryName}` });
+    await page.getByLabel('Cantidad 1', { exact: true }).fill('0.07');
+    await page
+        .getByRole('button', { name: 'Crear receta', exact: true })
+        .click();
+    await page
+        .getByRole('link', { name: 'Registrar producción', exact: true })
+        .click();
+    await page.getByLabel('Unidades producidas').fill('24');
+    await expect(
+        page.getByText(names[0] + ': 1,68 kg', { exact: true }),
+    ).toBeVisible();
+    await page.getByLabel('Unidades producidas').fill('10');
+    await expect(
+        page.getByText(names[0] + ': 0,7 kg', { exact: true }),
+    ).toBeVisible();
+    await page
+        .getByRole('button', { name: 'Confirmar producción', exact: true })
+        .click();
+    await expect(page).toHaveURL(/\/admin\/inventory\/production\/\d+$/);
+    await expect(page.getByRole('article')).toContainText(
+        'Producido: 10 unidades',
+    );
 
     for (const url of [recipeUrl, batchUrl, '/admin/inventory/production']) {
         await page.goto(url);

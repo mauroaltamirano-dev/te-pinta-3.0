@@ -62,7 +62,9 @@ Layers carrying warning quantities (from uncertain production or fallbacks) keep
 - The recipe form submits only from its button; Enter inside a field does not save. Stored quantities prefill without trailing zeros (`100.000000` → `100`) and keep the dot the backend expects.
 - Inputs must be active stock items with `recipe_input_enabled`; the output must have `production_output_enabled`. Expected output is declared explicitly, never summed from ingredients. PostgreSQL prevents recipe cycles and validates unit-family compatibility.
 - `Queries/BuildRecipeCurrentCost.php` estimates a version's cost with **current** valuation. Example: 1 kg onion 2,150 + 1 kg beef 14,500 = 16,650 pesos for 2 kg expected → 8,325 pesos/kg. It is not the historical cost of past production.
-- A **production batch** consumes the selected current version once (inputs are not scaled to the actual output) and records the actual output. Input cost moves to the output: 16,650 pesos for 1.85 kg actual → 9,000 pesos/kg historical unit cost. Allocation records freeze basis, quantities, cost, method and fallback; later price changes never alter them.
+- **Por lote** (default; existing versions keep this mode): record the real yield from one run of the formula. A filling recipe still consumes its inputs once. If a 16,650-peso batch yields 1.85 kg, the historical cost is 9,000 pesos/kg; the different yield does not scale the ingredients.
+- **Por unidad producida**: opt in on a recipe version for a counted item with a formula that outputs exactly one unit. Enter a whole finished count, then confirm the displayed ingredient consumption. For 24 empanadas at 70 g and one wrapper each, production consumes 1,680 g and 24 wrappers and adds 24 finished units. The next run can use any other whole count without editing the recipe. For an existing assembly recipe, use **Crear nueva versión** to opt in without altering used versions.
+- Both modes transfer the cost of the stock actually consumed; allocation records freeze basis, quantities, cost, method and fallback. A filling valued at 20,000 pesos for 2,500 g and wrappers valued at 1,926 pesos per 12 imply 17,292 pesos for 24 finished units. A current filling recipe estimate does not revalue existing filling or historical production. Currency snapshots persist in whole pesos.
 - Batch creation is idempotent by lowercase UUID plus a payload HMAC; equal retries return the original, conflicting reuse is rejected.
 - **Reversal** appends a linked transaction with exactly opposite movements, layers and allocations (including null costs) without consulting current prices; a second reversal is rejected.
 
@@ -80,6 +82,7 @@ A sellable item held in finished stock can have its own production recipe. For e
 
 - Preview is transient; confirmation locks the item and recomputes stock, delta and cost on the server.
 - Negative deltas are costed by the shared allocator. Positive deltas accept an optional explicit total cost; otherwise only reliable, fully covered current stock supplies an estimate, else cost is unknown.
+- To reconcile stock already made, count finished units and the remaining ingredients separately, and submit only the observed balances. A count is not a production run or a revaluation. For an increase, explicit cost covers only the units the adjustment adds; it cannot change the cost of unchanged stock or past sales.
 - Creation is idempotent (lowercase UUID + request HMAC). Reversal creates a separate linked adjustment with the exact opposite movement and layer; reversal of a reversal and duplicate reversals are rejected.
 - Default form dates use the business date (`ORDERS_TIMEZONE`), not UTC.
 

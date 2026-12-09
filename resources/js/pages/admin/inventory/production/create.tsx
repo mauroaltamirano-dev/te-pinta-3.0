@@ -9,6 +9,7 @@ import { FormField } from '@/features/inventory/components/form-field';
 import {
     formatInventoryQuantity,
     inventoryUnitName,
+    multiplyDecimal,
 } from '@/features/inventory/presentation';
 import { costCoverageLabels } from '@/features/inventory/recipes/presentation';
 import type { RecipeVersion } from '@/features/inventory/recipes/types';
@@ -39,6 +40,12 @@ export default function CreateProduction({
     const version = versions.find(
         (v) => String(v.id) === form.data.recipe_version_id,
     );
+
+    const outputCount = form.data.actual_output_quantity.trim();
+    const multiplier =
+        version?.scale_by_output && /^\d{1,14}$/.test(outputCount)
+            ? BigInt(outputCount)
+            : 0n;
 
     return (
         <AdminPageShell
@@ -120,7 +127,9 @@ export default function CreateProduction({
                         {version && (
                             <aside className="grid gap-2 rounded-lg border border-admin-border p-4">
                                 <p>
-                                    Salida esperada:{' '}
+                                    {version.scale_by_output
+                                        ? 'Fórmula de referencia:'
+                                        : 'Salida esperada:'}{' '}
                                     {formatInventoryQuantity(
                                         version.expected_output_quantity,
                                         version.output_unit,
@@ -138,7 +147,9 @@ export default function CreateProduction({
                                     ))}
                                 </ul>
                                 <p>
-                                    Estimación actual:{' '}
+                                    {version.scale_by_output
+                                        ? 'Costo estimado por unidad:'
+                                        : 'Estimación actual:'}{' '}
                                     {money(
                                         version.current_cost
                                             .estimated_total_cost,
@@ -151,20 +162,33 @@ export default function CreateProduction({
                                     }
                                 </p>
                                 <p className="text-sm">
-                                    Un lote consume esta fórmula una vez. La
-                                    salida real no escala los ingredientes;
-                                    cambia el costo por unidad producida.
+                                    {version.scale_by_output
+                                        ? 'El consumo se multiplica por la cantidad producida. El costo se toma del stock de ingredientes.'
+                                        : 'Un lote consume esta fórmula una vez. La salida real no escala los ingredientes; cambia el costo por unidad producida.'}
                                 </p>
                             </aside>
                         )}
                         <div className="grid gap-4 md:grid-cols-3">
                             <FormField
                                 id="production-actual"
-                                label="Cantidad real producida"
+                                label={
+                                    version?.scale_by_output
+                                        ? 'Unidades producidas'
+                                        : 'Cantidad real producida'
+                                }
                             >
                                 <Input
                                     id="production-actual"
-                                    inputMode="decimal"
+                                    inputMode={
+                                        version?.scale_by_output
+                                            ? 'numeric'
+                                            : 'decimal'
+                                    }
+                                    pattern={
+                                        version?.scale_by_output
+                                            ? '[0-9]+'
+                                            : undefined
+                                    }
                                     value={form.data.actual_output_quantity}
                                     required
                                     onChange={(e) =>
@@ -175,37 +199,41 @@ export default function CreateProduction({
                                     }
                                 />
                             </FormField>
-                            <FormField
-                                id="production-unit"
-                                label="Unidad producida"
-                            >
-                                <select
+                            {!version?.scale_by_output && (
+                                <FormField
                                     id="production-unit"
-                                    className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
-                                    required
-                                    value={form.data.output_unit_id}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'output_unit_id',
-                                            e.target.value,
-                                        )
-                                    }
+                                    label="Unidad producida"
                                 >
-                                    <option value="">Seleccionar unidad</option>
-                                    {units
-                                        .filter(
-                                            (u) =>
-                                                u.family ===
-                                                version?.output_item
-                                                    .unit_family,
-                                        )
-                                        .map((u) => (
-                                            <option key={u.id} value={u.id}>
-                                                {inventoryUnitName(u)}
-                                            </option>
-                                        ))}
-                                </select>
-                            </FormField>
+                                    <select
+                                        id="production-unit"
+                                        className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
+                                        required
+                                        value={form.data.output_unit_id}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'output_unit_id',
+                                                e.target.value,
+                                            )
+                                        }
+                                    >
+                                        <option value="">
+                                            Seleccionar unidad
+                                        </option>
+                                        {units
+                                            .filter(
+                                                (u) =>
+                                                    u.family ===
+                                                    version?.output_item
+                                                        .unit_family,
+                                            )
+                                            .map((u) => (
+                                                <option key={u.id} value={u.id}>
+                                                    {inventoryUnitName(u)}
+                                                </option>
+                                            ))}
+                                    </select>
+                                </FormField>
+                            )}
                             <FormField
                                 id="production-date"
                                 label="Fecha de producción"
@@ -224,6 +252,33 @@ export default function CreateProduction({
                                 />
                             </FormField>
                         </div>
+                        {version?.scale_by_output && (
+                            <div aria-live="polite">
+                                {multiplier > 0n && (
+                                    <aside className="grid gap-2 rounded-lg border border-admin-border p-4">
+                                        <p className="font-semibold">
+                                            Consumo para esta producción
+                                        </p>
+                                        <ul>
+                                            {version.ingredients.map(
+                                                (ingredient) => (
+                                                    <li key={ingredient.id}>
+                                                        {ingredient.item.name}:{' '}
+                                                        {formatInventoryQuantity(
+                                                            multiplyDecimal(
+                                                                ingredient.quantity,
+                                                                multiplier,
+                                                            ) ?? '',
+                                                            ingredient.unit,
+                                                        )}
+                                                    </li>
+                                                ),
+                                            )}
+                                        </ul>
+                                    </aside>
+                                )}
+                            </div>
+                        )}
                         <FormField id="production-notes" label="Notas">
                             <Input
                                 id="production-notes"
@@ -244,7 +299,11 @@ export default function CreateProduction({
                         <Button
                             type="submit"
                             className="justify-self-start"
-                            disabled={form.processing || !version}
+                            disabled={
+                                form.processing ||
+                                !version ||
+                                (version.scale_by_output && multiplier === 0n)
+                            }
                         >
                             {form.processing
                                 ? 'Registrando…'

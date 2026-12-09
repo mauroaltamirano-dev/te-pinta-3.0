@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string $expected_output_quantity
  * @property numeric-string $expected_output_base_quantity
  * @property bool $is_active
+ * @property bool $scale_by_output
  * @property bool $is_sealed
  * @property Recipe $recipe
  * @property InventoryItem $outputItem
@@ -25,11 +26,11 @@ final class RecipeVersion extends Model
 
     protected $hidden = ['creation_xid', 'fingerprint'];
 
-    protected $fillable = ['recipe_id', 'version', 'recipe_name_snapshot', 'output_inventory_item_id', 'expected_output_quantity', 'output_unit_id', 'expected_output_base_quantity', 'is_active', 'is_sealed', 'created_by'];
+    protected $fillable = ['recipe_id', 'version', 'recipe_name_snapshot', 'output_inventory_item_id', 'expected_output_quantity', 'output_unit_id', 'expected_output_base_quantity', 'is_active', 'is_sealed', 'scale_by_output', 'created_by'];
 
     protected function casts(): array
     {
-        return ['expected_output_quantity' => 'decimal:6', 'expected_output_base_quantity' => 'decimal:6', 'is_active' => 'boolean', 'is_sealed' => 'boolean'];
+        return ['expected_output_quantity' => 'decimal:6', 'expected_output_base_quantity' => 'decimal:6', 'is_active' => 'boolean', 'is_sealed' => 'boolean', 'scale_by_output' => 'boolean'];
     }
 
     /** @return BelongsTo<Recipe, $this> */

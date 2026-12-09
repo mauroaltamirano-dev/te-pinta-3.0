@@ -28,6 +28,7 @@ export function RecipeForm({
     const [search, setSearch] = useState('');
     const form = useForm({
         name: initialName,
+        scale_by_output: initial?.scale_by_output ?? false,
         output_inventory_item_id: String(
             initial?.output_inventory_item_id ?? '',
         ),
@@ -44,6 +45,7 @@ export function RecipeForm({
     const output = outputItems.find(
         (i) => String(i.id) === form.data.output_inventory_item_id,
     );
+    const countUnit = units.find((unit) => unit.code === 'unit');
     const errors = form.errors as Record<string, string>;
     const updateIngredient = (
         index: number,
@@ -112,6 +114,11 @@ export function RecipeForm({
                             form.setData({
                                 ...form.data,
                                 output_inventory_item_id: e.target.value,
+                                scale_by_output: false,
+                                expected_output_quantity: form.data
+                                    .scale_by_output
+                                    ? ''
+                                    : form.data.expected_output_quantity,
                                 output_unit_id: String(
                                     i?.default_input_unit_id ?? '',
                                 ),
@@ -126,50 +133,89 @@ export function RecipeForm({
                         ))}
                     </select>
                 </FormField>
+                {!form.data.scale_by_output && (
+                    <>
+                        <FormField
+                            id="recipe-expected"
+                            label="Salida esperada"
+                            error={errors.expected_output_quantity}
+                            hint="Declaración explícita; no se suman los ingredientes."
+                        >
+                            <Input
+                                id="recipe-expected"
+                                inputMode="decimal"
+                                value={form.data.expected_output_quantity}
+                                required
+                                onChange={(e) =>
+                                    form.setData(
+                                        'expected_output_quantity',
+                                        e.target.value,
+                                    )
+                                }
+                            />
+                        </FormField>
+                        <FormField
+                            id="recipe-output-unit"
+                            label="Unidad de salida"
+                            error={errors.output_unit_id}
+                        >
+                            <select
+                                id="recipe-output-unit"
+                                className={selectClass}
+                                required
+                                value={form.data.output_unit_id}
+                                onChange={(e) =>
+                                    form.setData(
+                                        'output_unit_id',
+                                        e.target.value,
+                                    )
+                                }
+                            >
+                                <option value="">Seleccionar unidad</option>
+                                {units
+                                    .filter(
+                                        (u) => u.family === output?.unit_family,
+                                    )
+                                    .map((u) => (
+                                        <option key={u.id} value={u.id}>
+                                            {inventoryUnitName(u)}
+                                        </option>
+                                    ))}
+                            </select>
+                        </FormField>
+                    </>
+                )}
+            </div>
+            {output?.unit_family === countUnit?.family && countUnit && (
                 <FormField
-                    id="recipe-expected"
-                    label="Salida esperada"
-                    error={errors.expected_output_quantity}
-                    hint="Declaración explícita; no se suman los ingredientes."
-                >
-                    <Input
-                        id="recipe-expected"
-                        inputMode="decimal"
-                        value={form.data.expected_output_quantity}
-                        required
-                        onChange={(e) =>
-                            form.setData(
-                                'expected_output_quantity',
-                                e.target.value,
-                            )
-                        }
-                    />
-                </FormField>
-                <FormField
-                    id="recipe-output-unit"
-                    label="Unidad de salida"
-                    error={errors.output_unit_id}
+                    id="recipe-scale"
+                    label="Cómo se usa la receta"
+                    error={errors.scale_by_output}
+                    hint="Por unidad multiplica los ingredientes por la cantidad producida. Por lote los descuenta una sola vez."
                 >
                     <select
-                        id="recipe-output-unit"
+                        id="recipe-scale"
                         className={selectClass}
-                        required
-                        value={form.data.output_unit_id}
-                        onChange={(e) =>
-                            form.setData('output_unit_id', e.target.value)
-                        }
+                        value={form.data.scale_by_output ? 'unit' : 'batch'}
+                        onChange={(event) => {
+                            const perUnit = event.target.value === 'unit';
+                            form.setData({
+                                ...form.data,
+                                scale_by_output: perUnit,
+                                expected_output_quantity: perUnit ? '1' : '',
+                                output_unit_id: perUnit
+                                    ? String(countUnit.id)
+                                    : String(
+                                          output?.default_input_unit_id ?? '',
+                                      ),
+                            });
+                        }}
                     >
-                        <option value="">Seleccionar unidad</option>
-                        {units
-                            .filter((u) => u.family === output?.unit_family)
-                            .map((u) => (
-                                <option key={u.id} value={u.id}>
-                                    {inventoryUnitName(u)}
-                                </option>
-                            ))}
+                        <option value="batch">Por lote</option>
+                        <option value="unit">Por unidad producida</option>
                     </select>
                 </FormField>
-            </div>
+            )}
             <FormField
                 id="ingredient-search"
                 label="Buscar ingredientes"
@@ -184,7 +230,9 @@ export function RecipeForm({
             </FormField>
             <fieldset className="grid gap-4">
                 <legend className="mb-3 font-semibold">
-                    Ingredientes por lote
+                    {form.data.scale_by_output
+                        ? 'Ingredientes para 1 unidad'
+                        : 'Ingredientes por lote'}
                 </legend>
                 {form.data.ingredients.map((row, index) => {
                     const item = items.find(

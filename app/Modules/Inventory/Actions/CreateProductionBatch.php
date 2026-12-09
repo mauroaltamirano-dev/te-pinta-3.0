@@ -60,6 +60,9 @@ final class CreateProductionBatch
             }
             $output = $items->get($v->output_inventory_item_id);
             $unit = InventoryUnit::query()->findOrFail($data->outputUnitId);
+            if ($v->scale_by_output && ($unit->id !== $v->output_unit_id || ! preg_match('/^\d+\.0{6}$/D', $quantity))) {
+                throw ValidationException::withMessages(['actual_output_quantity' => 'La cantidad producida debe ser un número entero de unidades.']);
+            }
             $base = $this->converter->toBase($output, $unit, $quantity);
             $b = ProductionBatch::query()->create(['recipe_version_id' => $v->id, 'output_inventory_item_id' => $output->id, 'expected_output_base_quantity' => $v->expected_output_base_quantity, 'actual_output_quantity' => $quantity, 'output_unit_id' => $unit->id, 'actual_output_base_quantity' => $base, 'effective_date' => $data->effectiveDate, 'created_by' => $adminId, 'notes' => $data->notes, 'idempotency_key' => $key, 'fingerprint' => $fingerprint]);
             $tx = InventoryTransaction::query()->create(['type' => InventoryTransactionType::Production, 'effective_date' => $data->effectiveDate, 'source_type' => InventorySourceType::Production, 'source_id' => (string) $b->id, 'created_by' => $adminId]);
@@ -72,8 +75,14 @@ final class CreateProductionBatch
             $warnings = [];
             foreach ($v->ingredients as $ingredient) {
                 $id = $ingredient->inventory_item_id;
+                $consumed = $v->scale_by_output
+                    ? DecimalMath::multiply($ingredient->base_quantity, $base, 6)
+                    : $ingredient->base_quantity;
+                if ($v->scale_by_output && DecimalMath::compare($consumed, '99999999999999.999999') > 0) {
+                    throw ValidationException::withMessages(['actual_output_quantity' => 'La cantidad produciría un consumo de ingredientes demasiado grande.']);
+                }
                 $basis = $valuations[$id];
-                [$basisQuantity,$basisCost,$cost,$fallback] = $this->allocator->allocate($ingredient->base_quantity, $basis);
+                [$basisQuantity,$basisCost,$cost,$fallback] = $this->allocator->allocate($consumed, $basis);
                 $stock = (string) ($stocks->get($id)->quantity ?? '0');
                 if (DecimalMath::compare($stock, '0') > 0 && DecimalMath::compare($stock, $basis['basis_quantity']) !== 0) {
                     $cost = null;
@@ -83,12 +92,12 @@ final class CreateProductionBatch
                 } elseif (isset($unreliable[$id])) {
                     $fallback ??= 'unreliable_input';
                 }
-                if ($cost !== null && $fallback === null && DecimalMath::compare($stock, $ingredient->base_quantity) < 0) {
+                if ($cost !== null && $fallback === null && DecimalMath::compare($stock, $consumed) < 0) {
                     $fallback = 'insufficient_stock';
                 }
-                $m = $tx->movements()->create(['inventory_item_id' => $id, 'quantity' => '-'.$ingredient->base_quantity, 'unit_id' => $items->get($id)->base_unit_id]);
-                $l = $cost === null ? null : $tx->costLayers()->create(['inventory_item_id' => $id, 'stock_movement_id' => $m->id, 'quantity' => '-'.$ingredient->base_quantity, 'total_cost' => -$cost, 'effective_date' => $data->effectiveDate, 'valuation_warning' => $fallback]);
-                ProductionCostAllocation::query()->create(['production_batch_id' => $b->id, 'stock_movement_id' => $m->id, 'inventory_cost_layer_id' => $l?->id, 'basis_quantity' => $basisQuantity, 'basis_total_cost' => $basisCost, 'allocated_quantity' => $ingredient->base_quantity, 'allocated_cost' => $cost, 'method' => 'moving_weighted_average', 'fallback' => $fallback]);
+                $m = $tx->movements()->create(['inventory_item_id' => $id, 'quantity' => '-'.$consumed, 'unit_id' => $items->get($id)->base_unit_id]);
+                $l = $cost === null ? null : $tx->costLayers()->create(['inventory_item_id' => $id, 'stock_movement_id' => $m->id, 'quantity' => '-'.$consumed, 'total_cost' => -$cost, 'effective_date' => $data->effectiveDate, 'valuation_warning' => $fallback]);
+                ProductionCostAllocation::query()->create(['production_batch_id' => $b->id, 'stock_movement_id' => $m->id, 'inventory_cost_layer_id' => $l?->id, 'basis_quantity' => $basisQuantity, 'basis_total_cost' => $basisCost, 'allocated_quantity' => $consumed, 'allocated_cost' => $cost, 'method' => 'moving_weighted_average', 'fallback' => $fallback]);
                 if ($cost !== null) {
                     $sum += $cost;
                     $known++;

@@ -113,7 +113,7 @@ final class RecipeController
     private function versionData(array $v): RecipeVersionData
     {
         return new RecipeVersionData((int) $v['output_inventory_item_id'], (int) $v['output_unit_id'], (string) $v['expected_output_quantity'],
-            array_values(array_map(static fn (array $i): RecipeIngredientData => new RecipeIngredientData((int) $i['inventory_item_id'], (int) $i['unit_id'], (string) $i['quantity']), $v['ingredients'])));
+            array_values(array_map(static fn (array $i): RecipeIngredientData => new RecipeIngredientData((int) $i['inventory_item_id'], (int) $i['unit_id'], (string) $i['quantity']), $v['ingredients'])), (bool) ($v['scale_by_output'] ?? false));
     }
 
     /** @return array<int, InventoryItem> */

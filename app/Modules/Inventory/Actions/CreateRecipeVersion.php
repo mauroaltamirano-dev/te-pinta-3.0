@@ -8,6 +8,7 @@ use App\Modules\Inventory\Models\InventoryUnit;
 use App\Modules\Inventory\Models\Recipe;
 use App\Modules\Inventory\Models\RecipeIngredient;
 use App\Modules\Inventory\Models\RecipeVersion;
+use App\Modules\Inventory\Support\DecimalMath;
 use App\Modules\Inventory\Support\UnitConverter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -52,6 +53,9 @@ final class CreateRecipeVersion
                 throw ValidationException::withMessages(['output_inventory_item_id' => 'Este insumo no tiene activada «Salida de producción». Activala en el insumo o elegí otro.']);
             }
             $expected = $this->converter->toBase($output, $units[$data->outputUnitId], $data->expectedOutputQuantity);
+            if ($data->scaleByOutput && ($units[$data->outputUnitId]->code !== 'unit' || DecimalMath::compare($expected, '1') !== 0)) {
+                throw ValidationException::withMessages(['scale_by_output' => 'Para producir por unidad, la receta debe rendir exactamente 1 unidad.']);
+            }
             $ingredientIds = [];
             foreach ($data->ingredients as $i => $ingredient) {
                 if (isset($ingredientIds[$ingredient->inventoryItemId])) {
@@ -77,7 +81,7 @@ final class CreateRecipeVersion
             if ($activeVersionIds !== []) {
                 RecipeVersion::query()->whereKey($activeVersionIds)->update(['is_active' => false]);
             }
-            $version = RecipeVersion::query()->create(['recipe_id' => $recipe->id, 'version' => $next, 'recipe_name_snapshot' => $recipe->name, 'output_inventory_item_id' => $output->id, 'expected_output_quantity' => $data->expectedOutputQuantity, 'output_unit_id' => $data->outputUnitId, 'expected_output_base_quantity' => $expected, 'is_active' => false, 'is_sealed' => false, 'created_by' => $adminId]);
+            $version = RecipeVersion::query()->create(['recipe_id' => $recipe->id, 'version' => $next, 'recipe_name_snapshot' => $recipe->name, 'output_inventory_item_id' => $output->id, 'expected_output_quantity' => $data->expectedOutputQuantity, 'output_unit_id' => $data->outputUnitId, 'expected_output_base_quantity' => $expected, 'scale_by_output' => $data->scaleByOutput, 'is_active' => false, 'is_sealed' => false, 'created_by' => $adminId]);
             foreach ($data->ingredients as $ingredient) {
                 RecipeIngredient::query()->create(['recipe_version_id' => $version->id, 'inventory_item_id' => $ingredient->inventoryItemId, 'quantity' => $ingredient->quantity, 'unit_id' => $ingredient->unitId, 'base_quantity' => $this->converter->toBase($items[$ingredient->inventoryItemId], $units[$ingredient->unitId], $ingredient->quantity)]);
             }

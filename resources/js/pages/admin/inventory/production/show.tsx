@@ -46,7 +46,9 @@ export default function ShowProduction({
             <article className="grid gap-3 rounded-xl border border-admin-border bg-admin-surface p-4">
                 <h2 className="text-xl font-semibold">Resultado histórico</h2>
                 <p>
-                    Esperado:{' '}
+                    {b.recipe_version.scale_by_output
+                        ? 'Fórmula por unidad:'
+                        : 'Esperado:'}{' '}
                     {formatInventoryQuantity(
                         b.expected_output_base_quantity,
                         b.output_item.base_unit,

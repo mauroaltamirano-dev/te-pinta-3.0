@@ -15,6 +15,6 @@ final class StoreRecipeVersionRequest extends FormRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        return ['output_inventory_item_id' => ['required', 'integer', 'exists:inventory_items,id'], 'output_unit_id' => ['required', 'integer', 'exists:inventory_units,id'], 'expected_output_quantity' => ['required', 'decimal:0,6', 'gt:0'], 'ingredients' => ['required', 'array', 'min:1'], 'ingredients.*.inventory_item_id' => ['required', 'integer', 'exists:inventory_items,id'], 'ingredients.*.unit_id' => ['required', 'integer', 'exists:inventory_units,id'], 'ingredients.*.quantity' => ['required', 'decimal:0,6', 'gt:0']];
+        return ['output_inventory_item_id' => ['required', 'integer', 'exists:inventory_items,id'], 'output_unit_id' => ['required', 'integer', 'exists:inventory_units,id'], 'expected_output_quantity' => ['required', 'decimal:0,6', 'gt:0'], 'scale_by_output' => ['sometimes', 'boolean'], 'ingredients' => ['required', 'array', 'min:1'], 'ingredients.*.inventory_item_id' => ['required', 'integer', 'exists:inventory_items,id'], 'ingredients.*.unit_id' => ['required', 'integer', 'exists:inventory_units,id'], 'ingredients.*.quantity' => ['required', 'decimal:0,6', 'gt:0']];
     }
 }

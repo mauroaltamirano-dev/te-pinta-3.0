@@ -107,7 +107,9 @@ export default function ShowRecipe({
                     </h2>
                     <p>Item producido: {v.output_item.name}</p>
                     <p>
-                        Salida esperada:{' '}
+                        {v.scale_by_output
+                            ? 'Fórmula por unidad:'
+                            : 'Salida esperada:'}{' '}
                         {formatInventoryQuantity(
                             v.expected_output_quantity,
                             v.output_unit,

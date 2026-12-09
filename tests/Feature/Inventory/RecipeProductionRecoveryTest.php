@@ -160,6 +160,90 @@ final class RecipeProductionRecoveryTest extends TestCase
         app(ReverseProductionBatch::class)->execute($b->id, CarbonImmutable::parse('2026-10-08'), 'Again', $admin->id);
     }
 
+    public function test_per_unit_production_scales_stock_and_cost_and_reverses_original_movements(): void
+    {
+        [$admin, , , $filling] = $this->fixture();
+        $unit = $this->unit('unit');
+        $wrapper = $this->countItem('Tapa de empanada', $unit, $filling);
+        $empanada = $this->countItem('Empanada terminada', $unit, $filling);
+        $this->receipt($admin, $filling, '2500', 20000);
+        $this->receipt($admin, $wrapper, '36', 5778);
+        $formula = [
+            'name' => 'Armado por unidad',
+            'scale_by_output' => true,
+            'output_inventory_item_id' => $empanada->id,
+            'output_unit_id' => $unit->id,
+            'expected_output_quantity' => '1',
+            'ingredients' => [
+                ['inventory_item_id' => $filling->id, 'unit_id' => $this->unit('g')->id, 'quantity' => '70'],
+                ['inventory_item_id' => $wrapper->id, 'unit_id' => $unit->id, 'quantity' => '1'],
+            ],
+        ];
+        $this->actingAs($admin)->post('/admin/inventory/recipes', $formula)->assertSessionHasNoErrors();
+        $v = RecipeVersion::query()->where('output_inventory_item_id', $empanada->id)->sole();
+        $data = [
+            'recipe_version_id' => $v->id,
+            'output_unit_id' => $unit->id,
+            'actual_output_quantity' => '24',
+            'effective_date' => '2026-10-07',
+            'idempotency_key' => (string) Str::uuid(),
+        ];
+        $this->post('/admin/inventory/production', $data)->assertSessionHasNoErrors();
+        $batch = ProductionBatch::query()->sole();
+        $this->assertSame(17292, $batch->total_cost);
+        $this->get('/admin/inventory/production/'.$batch->id)
+            ->assertInertia(fn (AssertableInertia $p) => $p->where('batch.historical_cost_per_output_unit', 721));
+        $this->assertSame('820.000000', $this->stock($filling));
+        $this->assertSame('12.000000', $this->stock($wrapper));
+        $this->assertSame('24.000000', $this->stock($empanada));
+        $this->post('/admin/inventory/production', $data)->assertSessionHasNoErrors();
+        $this->assertSame(1, ProductionBatch::query()->count());
+
+        $this->post('/admin/inventory/production', array_replace($data, [
+            'actual_output_quantity' => '10', 'idempotency_key' => (string) Str::uuid(),
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame(7205, ProductionBatch::query()->latest('id')->firstOrFail()->total_cost);
+        $this->assertSame('120.000000', $this->stock($filling));
+        $this->assertSame('2.000000', $this->stock($wrapper));
+        $this->assertSame('34.000000', $this->stock($empanada));
+
+        $this->post('/admin/inventory/production/'.$batch->id.'/reverse', [
+            'effective_date' => '2026-10-08', 'reason' => 'Correction',
+        ])->assertSessionHasNoErrors();
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        $this->assertSame('1800.000000', $this->stock($filling));
+        $this->assertSame('26.000000', $this->stock($wrapper));
+        $this->assertSame('10.000000', $this->stock($empanada));
+
+        $this->post('/admin/inventory/production', array_replace($data, [
+            'actual_output_quantity' => '1.5', 'idempotency_key' => (string) Str::uuid(),
+        ]))->assertSessionHasErrors('actual_output_quantity');
+        $this->assertSame(2, ProductionBatch::query()->count());
+    }
+
+    public function test_per_unit_recipe_rejects_a_weight_output(): void
+    {
+        [$admin, $onion, , $filling] = $this->fixture();
+        $this->actingAs($admin)->post('/admin/inventory/recipes', [
+            'name' => 'Invalid unit formula',
+            'scale_by_output' => true,
+            'output_inventory_item_id' => $filling->id,
+            'output_unit_id' => $this->unit('g')->id,
+            'expected_output_quantity' => '1',
+            'ingredients' => [['inventory_item_id' => $onion->id, 'unit_id' => $this->unit('g')->id, 'quantity' => '70']],
+        ])->assertSessionHasErrors('scale_by_output');
+    }
+
+    private function countItem(string $name, InventoryUnit $unit, InventoryItem $template): InventoryItem
+    {
+        return InventoryItem::query()->create([
+            'inventory_category_id' => $template->inventory_category_id, 'name' => $name,
+            'kind' => 'finished', 'base_unit_id' => $unit->id, 'default_input_unit_id' => $unit->id,
+            'unit_family' => $unit->family, 'quantity_precision' => 0, 'is_active' => true,
+            'tracks_stock' => true, 'recipe_input_enabled' => true, 'production_output_enabled' => true,
+        ]);
+    }
+
     public function test_negative_stock_fallback_is_historical_and_current_cost_unreliable(): void
     {
         [$admin, $onion, $beef, $output, $recipe, $v] = $this->fixture();
