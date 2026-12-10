@@ -97,153 +97,200 @@ export default function ShowRecipe({
                     path={`/admin/inventory/recipes/${recipe.id}/versions`}
                 />
             )}
-            {versions.data.map((v) => (
-                <article
-                    key={v.id}
-                    className="grid min-w-0 gap-4 rounded-xl border border-admin-border bg-admin-surface p-4"
-                >
-                    <h2 className="text-xl font-semibold">
-                        Versión {v.version} ·{' '}
-                        {v.is_active ? 'Actual' : 'Retirada'}
-                    </h2>
-                    <p>
-                        Item producido:{' '}
-                        <Link
-                            className="underline"
-                            href={inventoryItemHref(v.output_item.name)}
-                        >
-                            {v.output_item.name}
-                        </Link>{' '}
-                        · Stock actual:{' '}
-                        {formatInventoryQuantity(
-                            v.output_item.stock_quantity,
-                            v.output_item.base_unit,
-                        )}
-                    </p>
-                    <p>
-                        {v.scale_by_output
-                            ? 'Fórmula por unidad:'
-                            : 'Salida esperada:'}{' '}
-                        {formatInventoryQuantity(
-                            v.expected_output_quantity,
-                            v.output_unit,
-                        )}
-                    </p>
-                    <ul className="grid gap-2">
-                        {v.ingredients.map((i) => (
-                            <li key={i.id}>
-                                <Link
-                                    className="underline"
-                                    href={inventoryItemHref(i.item.name)}
-                                >
-                                    {i.item.name}
-                                </Link>
-                                : {formatInventoryQuantity(i.quantity, i.unit)}{' '}
-                                ·{' '}
-                                {money(
-                                    v.current_cost.ingredients.find(
-                                        (line) =>
-                                            line.recipe_ingredient_id === i.id,
-                                    )?.estimated_cost ?? null,
-                                )}{' '}
-                                · Stock:{' '}
-                                {formatInventoryQuantity(
-                                    i.item.stock_quantity,
-                                    i.item.base_unit,
-                                )}
-                                {i.reference_mass_grams && (
-                                    <span>
-                                        {' '}
-                                        · Masa de referencia:{' '}
-                                        {formatInventoryQuantity(
-                                            i.reference_mass_grams,
-                                            'g',
-                                        )}{' '}
-                                        (auxiliar; stock en unidades)
-                                    </span>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                    {v.theoretical_mass && (
-                        <p className="text-sm">
-                            Masa de referencia comparable:{' '}
+            {versions.data.map((v) => {
+                // Inputs whose current cost is unknown, named for the estimate below.
+                const unknownCostInputs = v.current_cost.ingredients
+                    .filter((line) => line.estimated_cost === null)
+                    .map(
+                        (line) =>
+                            v.ingredients.find(
+                                (i) => i.id === line.recipe_ingredient_id,
+                            )?.item.name,
+                    )
+                    .filter((name): name is string => Boolean(name));
+
+                return (
+                    <article
+                        key={v.id}
+                        className="grid min-w-0 gap-4 rounded-xl border border-admin-border bg-admin-surface p-4"
+                    >
+                        <h2 className="text-xl font-semibold">
+                            Versión {v.version} ·{' '}
+                            {v.is_active ? 'Actual' : 'Retirada'}
+                        </h2>
+                        <p>
+                            Item producido:{' '}
+                            <Link
+                                className="underline"
+                                href={inventoryItemHref(v.output_item.name)}
+                            >
+                                {v.output_item.name}
+                            </Link>{' '}
+                            · Stock actual:{' '}
                             {formatInventoryQuantity(
-                                v.theoretical_mass.grams,
-                                'g',
-                            )}{' '}
-                            ({v.theoretical_mass.comparable_count}/
-                            {v.theoretical_mass.total_count} ingredientes). No
-                            define la salida esperada.
-                        </p>
-                    )}
-                    <div>
-                        <h3 className="font-semibold">Costo estimado actual</h3>
-                        <p>
-                            {money(v.current_cost.estimated_total_cost)} ·{' '}
-                            {costCoverageLabels[v.current_cost.status]}
+                                v.output_item.stock_quantity,
+                                v.output_item.base_unit,
+                            )}
                         </p>
                         <p>
-                            {money(
-                                v.current_cost.estimated_cost_per_output_unit,
-                            )}{' '}
-                            / {inventoryUnitLabel('1', v.output_unit)}
+                            {v.scale_by_output
+                                ? 'Fórmula por unidad:'
+                                : 'Salida esperada:'}{' '}
+                            {formatInventoryQuantity(
+                                v.expected_output_quantity,
+                                v.output_unit,
+                            )}
                         </p>
-                        <p>
-                            Cobertura:{' '}
-                            {v.current_cost.coverage.known_components}/
-                            {v.current_cost.coverage.total_components}{' '}
-                            ingredientes.
-                        </p>
-                        <p className="text-sm text-admin-text-secondary">
-                            Precios actuales de esta fórmula, incluso si está
-                            retirada. No es el costo histórico de una
-                            producción.
-                        </p>
-                    </div>
-                    {v.is_active && (
-                        <div className="flex flex-wrap gap-3">
-                            <Button asChild>
-                                <Link
-                                    href={`/admin/inventory/production/create?recipe=${recipe.id}`}
-                                >
-                                    Registrar producción
-                                </Link>
-                            </Button>
-                            {can_correct && (
+                        <ul className="grid gap-2">
+                            {v.ingredients.map((i) => (
+                                <li key={i.id}>
+                                    <Link
+                                        className="underline"
+                                        href={inventoryItemHref(i.item.name)}
+                                    >
+                                        {i.item.name}
+                                    </Link>
+                                    :{' '}
+                                    {formatInventoryQuantity(
+                                        i.quantity,
+                                        i.unit,
+                                    )}{' '}
+                                    ·{' '}
+                                    {money(
+                                        v.current_cost.ingredients.find(
+                                            (line) =>
+                                                line.recipe_ingredient_id ===
+                                                i.id,
+                                        )?.estimated_cost ?? null,
+                                    )}{' '}
+                                    · Stock:{' '}
+                                    {formatInventoryQuantity(
+                                        i.item.stock_quantity,
+                                        i.item.base_unit,
+                                    )}
+                                    {i.reference_mass_grams && (
+                                        <span>
+                                            {' '}
+                                            · Masa de referencia:{' '}
+                                            {formatInventoryQuantity(
+                                                i.reference_mass_grams,
+                                                'g',
+                                            )}{' '}
+                                            (auxiliar; stock en unidades)
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        {v.theoretical_mass && (
+                            <p className="text-sm">
+                                Masa de referencia comparable:{' '}
+                                {formatInventoryQuantity(
+                                    v.theoretical_mass.grams,
+                                    'g',
+                                )}{' '}
+                                ({v.theoretical_mass.comparable_count}/
+                                {v.theoretical_mass.total_count} ingredientes).
+                                No define la salida esperada.
+                            </p>
+                        )}
+                        <div>
+                            <h3 className="font-semibold">
+                                Costo estimado actual
+                            </h3>
+                            {v.current_cost.status === 'complete' ? (
+                                <>
+                                    <p>
+                                        <span className="font-medium">
+                                            Costo conocido:
+                                        </span>{' '}
+                                        {money(
+                                            v.current_cost.estimated_total_cost,
+                                        )}{' '}
+                                        ·{' '}
+                                        {
+                                            costCoverageLabels[
+                                                v.current_cost.status
+                                            ]
+                                        }
+                                    </p>
+                                    <p>
+                                        {money(
+                                            v.current_cost
+                                                .estimated_cost_per_output_unit,
+                                        )}{' '}
+                                        /{' '}
+                                        {inventoryUnitLabel('1', v.output_unit)}
+                                    </p>
+                                </>
+                            ) : (
+                                <p>
+                                    <span className="font-medium">
+                                        Costo desconocido.
+                                    </span>{' '}
+                                    {unknownCostInputs.length > 0
+                                        ? `Falta cargar el costo de ${unknownCostInputs.join(', ')}.`
+                                        : costCoverageLabels[
+                                              v.current_cost.status
+                                          ]}
+                                </p>
+                            )}
+                            <p>
+                                Cobertura:{' '}
+                                {v.current_cost.coverage.known_components}/
+                                {v.current_cost.coverage.total_components}{' '}
+                                ingredientes.
+                            </p>
+                            <p className="text-sm text-admin-text-secondary">
+                                Precios actuales de esta fórmula, incluso si
+                                está retirada. No es el costo histórico de una
+                                producción.
+                            </p>
+                        </div>
+                        {v.is_active && (
+                            <div className="flex flex-wrap gap-3">
+                                <Button asChild>
+                                    <Link
+                                        href={`/admin/inventory/production/create?recipe=${recipe.id}`}
+                                    >
+                                        Registrar producción
+                                    </Link>
+                                </Button>
+                                {can_correct && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => toggle('correct')}
+                                        aria-expanded={editing === 'correct'}
+                                    >
+                                        Corregir receta
+                                    </Button>
+                                )}
                                 <Button
                                     variant="outline"
-                                    onClick={() => toggle('correct')}
-                                    aria-expanded={editing === 'correct'}
+                                    onClick={() => toggle('version')}
+                                    aria-expanded={editing === 'version'}
                                 >
-                                    Corregir receta
+                                    Crear nueva versión
                                 </Button>
-                            )}
-                            <Button
-                                variant="outline"
-                                onClick={() => toggle('version')}
-                                aria-expanded={editing === 'version'}
-                            >
-                                Crear nueva versión
-                            </Button>
-                        </div>
-                    )}
-                    {v.is_active && editing !== null && (
-                        <RecipeForm
-                            key={`${v.id}-${editing}`}
-                            {...options}
-                            initial={v}
-                            initialName={recipe.name}
-                            mode={editing}
-                            path={
-                                editing === 'correct'
-                                    ? `/admin/inventory/recipes/${recipe.id}/current-version`
-                                    : `/admin/inventory/recipes/${recipe.id}/versions`
-                            }
-                        />
-                    )}
-                </article>
-            ))}
+                            </div>
+                        )}
+                        {v.is_active && editing !== null && (
+                            <RecipeForm
+                                key={`${v.id}-${editing}`}
+                                {...options}
+                                initial={v}
+                                initialName={recipe.name}
+                                mode={editing}
+                                path={
+                                    editing === 'correct'
+                                        ? `/admin/inventory/recipes/${recipe.id}/current-version`
+                                        : `/admin/inventory/recipes/${recipe.id}/versions`
+                                }
+                            />
+                        )}
+                    </article>
+                );
+            })}
             <PageLinks
                 path={`/admin/inventory/recipes/${recipe.id}`}
                 current={versions.current_page}
