@@ -115,7 +115,9 @@ Retired inputs (rows kept, never read): `order_settings.combined_dozen_cooked_pr
 
 ### Pricing families
 
-Each product has an explicit `pricing_family`: `empanada` or `unit`. It is never inferred from category, slug or name. `unit` products are priced `quantity × unit_price` with no grouping and no raw discount.
+Each product has an explicit `pricing_family`: `empanada` or `unit` (the reserved `pizza` case is a catalogue capability label only; it stores and prices as `unit` in this slice). It is never inferred from category, slug or name. `unit` products are priced `quantity × unit_price` with no grouping and no raw discount.
+
+A category's `price_type` (`simple`/`empanada`/`pizza`, see [DATABASE.md](DATABASE.md#category-capabilities)) governs the product form and the family new products receive, but pricing never reads it: an existing product in a category whose `price_type` does not match its own `pricing_family` (the mixed-category case) quotes exactly as before. A `pizza` category reuses the existing staff half-pizza linking (`pizza_whole_product_id` + `combined_pizza`); it adds no new price tier or snapshot `pricing_mode`. Regression: `tests/Feature/Orders/CategoryCapabilityPricingRegressionTest.php`.
 
 ### Staff-only standalone half pizza
 

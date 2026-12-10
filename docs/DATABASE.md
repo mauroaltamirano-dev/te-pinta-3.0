@@ -72,6 +72,19 @@ Added only (no existing row is rewritten): `2026_10_23_000000_create_product_sub
 
 A subcategory is only a filter: pricing, order snapshots, inventory consumption and sellability never read it. Rollback refuses once any subcategory exists.
 
+## Category capabilities
+
+Added only (no row rewritten beyond a backfill of the new columns): `2026_12_10_000000_add_category_capabilities.php` and `2026_12_10_000100_create_category_tag.php`.
+
+| Table / column | Holds | Invariants |
+| --- | --- | --- |
+| `categories.price_type` | The price type a category assigns to its products: `simple` (unit price, default), `empanada` (unit/half/dozen) or `pizza` (unit price plus the existing half-pizza linking) | `not null default 'simple'`; check `categories_price_type_valid` restricts the three values. Backfilled from the dominant pricing family of each category's products (`unit`→`simple`, `empanada`→`empanada`), `simple` when empty; mixed-family categories are set to their dominant family and reported, and **no product changes its own family** |
+| `categories.ingredients_enabled` / `description_enabled` | Whether the product form shows the public-ingredients field / the description fields for this category's products | `boolean not null`; defaults `false` / `true`; backfilled to `true` where a product already uses the field, preserving what is visible today |
+| `category_tag` | Which global tags a category enables for its products | `restaurant_id` from the session setting; primary key `(category_id, tag_id)`; `category_id` and `tag_id` are `on delete cascade` (an enablement is configuration, not history); indexed on `restaurant_id` and `tag_id` |
+
+`price_type` governs the product form and restricts new products; it never re-prices or rewrites existing products, which keep their own `pricing_family` (the pricing source of truth). The `pizza` price type reuses the existing staff half-pizza linking (`products.pizza_whole_product_id` + the `combined_pizza` order line); this slice adds no new price tier, order snapshot `pricing_mode`, or half-recipe consumption. Tags stay global entities; `category_tag` only gates which tags appear on and can be assigned to a category's products. Both migrations roll back by dropping what they added.
+
+
 ## Deletion and restoration
 
 - `orders` and `customers` use soft deletion (`deleted_at`). There is no force-delete route. Restoring reuses the same row, ID, snapshots and revisions.

@@ -160,6 +160,15 @@ deduction (deep-pizza pricing/consumption is deferred to Slice 4).
   family is `unit` (simple), never empanada. tsc + eslint (changed files) + prettier + build
   clean; PHP Products suite green (694 assertions).
 
+- **L7** (evidence) T6: differential/regression test
+  `tests/Feature/Orders/CategoryCapabilityPricingRegressionTest.php` proves an empanada product in
+  a `simple`-price-type category and a unit product in an `empanada`-price-type category quote
+  exactly as before (category `price_type` never re-prices). Docs updated: DATABASE.md (§Category
+  capabilities) and ORDERS_AND_PRICING.md (pricing-families note). Final suite: Products + fixed/
+  combined dozen pricing + regression green (899 assertions). pint + phpstan clean. Known: two
+  pre-existing React-Compiler lint errors in `pages/admin/products/index.tsx:52,57` remain
+  out of scope.
+
 - **L2** (user, go-ahead): approved the proposed data model with one scope cut — deep pizza is
   deferred to Slice 4. Slice 2 introduces NO contract changes (no `half` tier, no new
   `pricing_mode`, no half-recipe deduction). Decisions: (1) `pricing_family` stays per product;
