@@ -119,7 +119,7 @@ final class RecipeController
     /** @return array<int, InventoryItem> */
     private function items(string $capability): array
     {
-        return InventoryItem::query()->where('is_active', true)->where('tracks_stock', true)->where($capability, true)->with('baseUnit', 'category')->orderBy('name')->get()->all();
+        return InventoryItem::query()->where('is_active', true)->where('tracks_stock', true)->where($capability, true)->withStockQuantity()->with('baseUnit', 'category')->orderBy('name')->get()->all();
     }
 
     /** @return array<int, InventoryUnit> */

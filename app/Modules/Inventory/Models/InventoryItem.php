@@ -3,6 +3,7 @@
 namespace App\Modules\Inventory\Models;
 
 use App\Modules\Inventory\Enums\UnitFamily;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -44,6 +45,23 @@ final class InventoryItem extends Model
             'production_output_enabled' => 'boolean',
             'order_consumption_enabled' => 'boolean',
         ];
+    }
+
+    /**
+     * Select the derived base-unit stock balance as `stock_quantity`.
+     * Stock is always SUM(movements); there is no stored balance column.
+     *
+     * @param  Builder<InventoryItem>  $query
+     * @return Builder<InventoryItem>
+     */
+    public function scopeWithStockQuantity(Builder $query): Builder
+    {
+        return $query
+            ->select('inventory_items.*')
+            ->selectSub(
+                'SELECT COALESCE(SUM(quantity), 0) FROM inventory_stock_movements WHERE inventory_item_id = inventory_items.id',
+                'stock_quantity',
+            );
     }
 
     /** @return BelongsTo<InventoryCategory, $this> */
