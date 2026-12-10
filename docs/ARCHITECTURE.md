@@ -69,9 +69,10 @@ Every admin route is registered inside one group in `routes/web.php` with `auth`
 
 Synchronous application events, registered in `app/Providers/AppServiceProvider.php`, run inside the emitting transaction; a listener failure rolls back the triggering change.
 
-| Event (Orders) | Listener | Effect |
+| Event | Listener | Effect |
 | --- | --- | --- |
 | `OrderPaymentConfirmed(orderId, amount, confirmedOn, adminId)` | `Management\Listeners\RecordConfirmedOrderPayment` | One `ManagementOrderPayment` + ledger entry; automatic distribution when an active rule exists |
+| `Products\Events\ProductSaved(productId, wholeProductId, adminId)` | `Inventory\Listeners\DeriveHalfConsumptionOnProductSave` | When the saved product points to a whole pizza, derive its half's consumption from that whole (same action as configuring the whole); Products emits, it never reads Inventory |
 | `OrderDelivered(orderId, businessDate, adminId)` | `Inventory\Listeners\RecordDeliveredOrderConsumption` | Physical consumption and historical COGS |
 | `OrderDeliveryCancelled(orderId, businessDate, adminId)` | `Inventory\Listeners\ReverseCancelledOrderConsumption` | Exact reversal of that consumption |
 | `PrintableDocumentIssued(kind, dedupeKey, orderId, payload, actorId)` | `Printing\Listeners\StorePrintJob` | One `print_jobs` row per dedupe key (`insertOrIgnore`); Printing never reads Orders tables |

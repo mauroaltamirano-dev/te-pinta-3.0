@@ -20,6 +20,10 @@ use App\Modules\Orders\Enums\OrderSource;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Enums\PaymentStatus;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Products\Actions\CreateProduct;
+use App\Modules\Products\Actions\UpdateProduct;
+use App\Modules\Products\Data\ProductData;
+use App\Modules\Products\Enums\ProductPricingFamily;
 use App\Modules\Products\Models\Category;
 use App\Modules\Products\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -159,6 +163,86 @@ final class HalfPizzaConsumptionTest extends TestCase
         $this->artisan('inventory:sync-half-pizza-consumption', ['--actor' => $this->admin->id])->assertSuccessful();
         $this->assertCount(1, $definition->fresh()->versions);
         $this->artisan('inventory:sync-half-pizza-consumption')->assertFailed();
+    }
+
+    public function test_creating_a_half_linked_to_an_already_configured_whole_derives_it_on_save(): void
+    {
+        $napo = $this->product($this->whole->category, 'Pizza Napolitana', 17000);
+        $this->configure($napo, [[$this->cheese, '150']]);
+
+        $half = app(CreateProduct::class)->execute($this->halfData('Pizza Napolitana 1/2', 9000, $napo), null, $this->admin->id);
+
+        $definition = ProductInventoryConsumptionDefinition::query()->where('product_id', $half->id)->sole();
+        $this->assertEquals(75, $definition->currentVersion->components->sole()->base_quantity);
+        $this->assertSame($napo->id, DerivedProductConsumption::query()->where('product_id', $half->id)->sole()->source_product_id);
+    }
+
+    public function test_linking_an_existing_product_to_an_already_configured_whole_derives_it_on_save(): void
+    {
+        $this->configure($this->whole, [[$this->cheese, '200']]);
+        $loose = $this->product($this->whole->category, 'Pizza Suelta 1/2', 9000);
+        $this->assertNull(ProductInventoryConsumptionDefinition::query()->where('product_id', $loose->id)->first());
+
+        app(UpdateProduct::class)->execute($loose, $this->halfData('Pizza Suelta 1/2', 9000, $this->whole), null, $this->admin->id);
+
+        $definition = ProductInventoryConsumptionDefinition::query()->where('product_id', $loose->id)->sole();
+        $this->assertEquals(100, $definition->currentVersion->components->sole()->base_quantity);
+        $this->assertSame($this->whole->id, DerivedProductConsumption::query()->where('product_id', $loose->id)->sole()->source_product_id);
+    }
+
+    public function test_saving_a_half_never_overwrites_a_manual_definition(): void
+    {
+        $box = $this->item('Caja', 3);
+        $this->configure($this->half, [[$this->cheese, '90'], [$box, '1']]);
+        $this->configure($this->whole, [[$this->cheese, '200']]);
+        $this->assertSame(0, DerivedProductConsumption::query()->count());
+
+        app(UpdateProduct::class)->execute($this->half, $this->halfData('Pizza Especial 1/2 renombrada', 10000, $this->whole), null, $this->admin->id);
+
+        $definition = ProductInventoryConsumptionDefinition::query()->where('product_id', $this->half->id)->sole();
+        $this->assertCount(1, $definition->versions);
+        $this->assertEquals(['90', '1'], $definition->currentVersion->components->map(fn ($c): string => (string) (float) $c->quantity)->all());
+        $this->assertSame(0, DerivedProductConsumption::query()->count());
+    }
+
+    public function test_a_precision_misfit_on_save_rolls_back_the_whole_product_save(): void
+    {
+        // A fresh whole with no linked half yet, so configuring it with the odd component succeeds.
+        $napo = $this->product($this->whole->category, 'Pizza Napolitana', 17000);
+        $salt = $this->item('Sal gruesa', 0);
+        $this->configure($napo, [[$this->cheese, '200'], [$salt, '25']]);
+        $before = Product::query()->count();
+
+        try {
+            app(CreateProduct::class)->execute($this->halfData('Pizza Napolitana 1/2', 9000, $napo), null, $this->admin->id);
+            $this->fail('Expected a validation error');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('la mitad de 25 g de Sal gruesa no entra en la precisión', $e->errors()['components'][0]);
+        }
+
+        $this->assertSame($before, Product::query()->count());
+        $this->assertSame(0, Product::query()->where('name', 'Pizza Napolitana 1/2')->count());
+    }
+
+    public function test_saving_a_non_half_product_derives_nothing(): void
+    {
+        $this->configure($this->whole, [[$this->cheese, '200']]);
+        $derivedBefore = DerivedProductConsumption::query()->count();
+
+        $plain = app(CreateProduct::class)->execute($this->halfData('Pizza Entera Nueva', 15000, null), null, $this->admin->id);
+
+        $this->assertNull(ProductInventoryConsumptionDefinition::query()->where('product_id', $plain->id)->first());
+        $this->assertSame($derivedBefore, DerivedProductConsumption::query()->count());
+    }
+
+    private function halfData(string $name, int $price, ?Product $whole): ProductData
+    {
+        return new ProductData(
+            name: $name, slug: null, description: null, longDescription: null, publicIngredients: null,
+            categoryId: $this->whole->category_id, tagIds: [], pricingFamily: ProductPricingFamily::Unit,
+            unitPrice: $price, halfDozenPrice: $price, dozenPrice: $price, isAvailable: true, sortOrder: 1,
+            removeImage: false, pizzaWholeProductId: $whole?->id, pizzaWholeProductProvided: true,
+        );
     }
 
     /** @param list<array{0: InventoryItem, 1: string}> $components */

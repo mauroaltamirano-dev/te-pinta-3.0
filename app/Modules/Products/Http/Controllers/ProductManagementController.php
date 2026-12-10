@@ -62,14 +62,14 @@ final class ProductManagementController
 
     public function store(StoreProductRequest $request, CreateProduct $createProduct): RedirectResponse
     {
-        $createProduct->execute(ProductData::fromRequest($request), $request->file('image'));
+        $createProduct->execute(ProductData::fromRequest($request), $request->file('image'), (int) $request->user()->id);
 
         return to_route('admin.products.index')->with('success', 'Producto creado.');
     }
 
     public function update(UpdateProductRequest $request, Product $product, UpdateProduct $updateProduct): RedirectResponse
     {
-        $updateProduct->execute($product, ProductData::fromRequest($request), $request->file('image'));
+        $updateProduct->execute($product, ProductData::fromRequest($request), $request->file('image'), (int) $request->user()->id);
 
         return to_route('admin.products.index')->with('success', 'Producto actualizado.');
     }

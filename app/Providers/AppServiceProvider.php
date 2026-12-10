@@ -10,6 +10,7 @@ use App\Modules\Customers\Policies\CustomerPolicy;
 use App\Modules\Identity\Enums\Permission;
 use App\Modules\Identity\Models\User;
 use App\Modules\Inventory\Events\ProductConsumptionConfigured;
+use App\Modules\Inventory\Listeners\DeriveHalfConsumptionOnProductSave;
 use App\Modules\Inventory\Listeners\RecordDeliveredOrderConsumption;
 use App\Modules\Inventory\Listeners\ReverseCancelledOrderConsumption;
 use App\Modules\Inventory\Listeners\SyncDerivedConsumptionOnConfigure;
@@ -45,6 +46,7 @@ use App\Modules\Orders\Events\PrintableDocumentIssued;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Policies\OrderPolicy;
 use App\Modules\Printing\Listeners\StorePrintJob;
+use App\Modules\Products\Events\ProductSaved;
 use App\Modules\Products\Models\Category;
 use App\Modules\Products\Models\Product;
 use App\Modules\Products\Policies\CategoryPolicy;
@@ -101,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(OrderPaymentConfirmed::class, RecordConfirmedOrderPayment::class);
         Event::listen(OrderDelivered::class, RecordDeliveredOrderConsumption::class);
         Event::listen(ProductConsumptionConfigured::class, SyncDerivedConsumptionOnConfigure::class);
+        Event::listen(ProductSaved::class, DeriveHalfConsumptionOnProductSave::class);
         Event::listen(OrderDeliveryCancelled::class, ReverseCancelledOrderConsumption::class);
         Event::listen(PrintableDocumentIssued::class, StorePrintJob::class);
 

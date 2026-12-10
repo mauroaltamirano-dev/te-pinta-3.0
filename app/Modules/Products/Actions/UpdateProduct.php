@@ -4,10 +4,12 @@ namespace App\Modules\Products\Actions;
 
 use App\Modules\Products\Data\ProductData;
 use App\Modules\Products\Enums\ProductPricingFamily;
+use App\Modules\Products\Events\ProductSaved;
 use App\Modules\Products\Models\Product;
 use App\Modules\Products\Pricing\EmpanadaUnitPrice;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -20,7 +22,7 @@ final class UpdateProduct
         private readonly ResolvePizzaHalfProduct $pizzaHalves,
     ) {}
 
-    public function execute(Product $product, ProductData $data, ?UploadedFile $image): Product
+    public function execute(Product $product, ProductData $data, ?UploadedFile $image, int $adminId): Product
     {
         $oldImagePath = $product->image_path;
         $newImagePath = $image?->store('products', 'public');
@@ -32,7 +34,7 @@ final class UpdateProduct
         $removeImage = $data->removeImage && ! $newImagePath;
 
         try {
-            DB::transaction(function () use ($product, $data, $newImagePath, $removeImage): void {
+            DB::transaction(function () use ($product, $data, $newImagePath, $removeImage, $adminId): void {
                 $product = Product::query()->lockForUpdate()->findOrFail($product->id);
                 // An empanada keeps its stored unit price unless its dozen changes or it becomes an empanada.
                 $unitPrice = $data->unitPrice ?? ($product->pricing_family === ProductPricingFamily::Empanada && $product->dozen_price === $data->dozenPrice
@@ -57,6 +59,10 @@ final class UpdateProduct
                 ]);
 
                 $product->tags()->sync($data->tagIds);
+
+                // Let other modules react to the saved product inside this transaction,
+                // so a derivation failure (for example an invalid half pizza share) rolls the save back.
+                Event::dispatch(new ProductSaved($product->id, $product->pizza_whole_product_id, $adminId));
             });
         } catch (Throwable $throwable) {
             if ($newImagePath) {

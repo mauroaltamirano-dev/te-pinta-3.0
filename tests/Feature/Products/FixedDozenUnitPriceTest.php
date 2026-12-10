@@ -107,7 +107,7 @@ final class FixedDozenUnitPriceTest extends TestCase
             name: 'Dulce renombrada', slug: null, description: null, longDescription: null, publicIngredients: null,
             categoryId: $this->category->id, tagIds: [], pricingFamily: ProductPricingFamily::Empanada, unitPrice: null,
             halfDozenPrice: null, dozenPrice: 20000, isAvailable: true, sortOrder: 1, removeImage: false,
-        ), null);
+        ), null, (int) auth()->id());
 
         self::assertSame([2000, 12000], [$product->fresh()->unit_price, $product->fresh()->half_dozen_price]);
         self::assertSame('Dulce renombrada', $product->fresh()->name);
