@@ -137,11 +137,21 @@ is required, STOP and report (belongs to Slice 4).
   models; adding it would exceed the stock-only read-model allowance and approach Slice 4, so it
   was left out. The item-page links connect the chain product → consumption → item ← recipe output.
 - L7 (verification environment): this worktree has no `vendor/` or `node_modules/`, and the Sail
-  container mounts the main clone, so `make check` (composer ci:check + npm build + phpunit) could
-  not run here. Verified via host Node 24 (`node --test`), and `tsc`/`eslint`/`prettier` through a
-  symlink to the main clone's `node_modules` plus its generated Wayfinder `routes`/`actions`.
-  PHP verified with `php -l` and `pint --test`; phpstan and phpunit were not executed here and
-  run in CI/main. Focused PHP tests were added (InventoryAdminHttpTest, RecipeLifecycleTest).
+  container mounts the main clone, so `make check` could not run in place. Frontend verified via
+  host Node 24 (`node --test`), and `tsc`/`eslint`/`prettier` through a symlink to the main clone's
+  `node_modules` plus its generated Wayfinder `routes`/`actions`.
+- L8 (PHP verification, done): ran the focused PHP suite via an ephemeral copy of the worktree
+  inside the `tepinta30-laravel.test-1` container (copied source + `vendor` + `.env` + real
+  `public/build` manifest), against an ephemeral `uifnd_testing` database on the test Postgres
+  `tepinta-print-e2e-pg`; dropped the DB and copy afterward (Playwright's `testing_playwright`
+  untouched). Results: InventoryAdminHttpTest + RecipeLifecycleTest 27/27 (incl. the index test
+  covering the InventoryStockBalanceQuery SQL-identical refactor), OrderConsumptionRecoveryTest
+  18/18 (consumption picker scope), phpstan level 7 on the five changed app files = no errors.
+  Discovery: `COALESCE(SUM(quantity), 0)` over zero movements serializes as `'0'` (integer
+  literal), not `'0.000000'`; the recipe-detail test asserts `'0'` for the zero-stock output item
+  and the UI formats it as "0 g". Pre-existing branch lint debt (quick-order-catalog.tsx) is not
+  mine and was left untouched.
+  Focused PHP tests added: InventoryAdminHttpTest, RecipeLifecycleTest.
 
 ## Commit evidence
 
