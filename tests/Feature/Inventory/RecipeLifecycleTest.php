@@ -348,7 +348,8 @@ final class RecipeLifecycleTest extends TestCase
             ->get('/admin/inventory/recipes/'.$recipe->id)
             ->assertInertia(fn (AssertableInertia $p) => $p
                 ->component('admin/inventory/recipes/show')
-                ->where('versions.data.0.output_item.stock_quantity', '0.000000')
+                // No receipt for the output item: COALESCE(SUM(...), 0) yields the integer 0.
+                ->where('versions.data.0.output_item.stock_quantity', '0')
                 ->where('versions.data.0.ingredients.0.item.stock_quantity', '1000.000000'));
     }
 
