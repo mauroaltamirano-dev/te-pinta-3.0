@@ -4,6 +4,7 @@ namespace App\Modules\Products\Models;
 
 use App\Modules\Products\Enums\CategoryPriceType;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -44,5 +45,15 @@ final class Category extends Model
     public function subcategories(): HasMany
     {
         return $this->hasMany(ProductSubcategory::class);
+    }
+
+    /**
+     * Tags this category enables for its products; global tags gated per category.
+     *
+     * @return BelongsToMany<Tag, $this>
+     */
+    public function enabledTags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class);
     }
 }

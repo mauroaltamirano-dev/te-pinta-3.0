@@ -124,6 +124,20 @@ deduction (deep-pizza pricing/consumption is deferred to Slice 4).
   > - Report every check run and every one skipped and why. make e2e only if you touch a flow a spec
   >   covers.
 
+- **L3** (evidence) T1 shipped in commit `888cc43` (feat(products): add category capability
+  columns): migration `2026_12_10_000000_add_category_capabilities`, `CategoryPriceType` enum,
+  `CategoryCapabilityBackfill`, `Category` casts, and the `ProductPricingFamily::Pizza` case
+  (folds T2's enum work). Tests: `tests/Feature/Products/CategoryCapabilityDatabaseTest.php`
+  (5 tests, 18 assertions, green). Pint + PHPStan clean. T2 now only covers resource/form
+  wiring, which lives in T4/T5.
+
+- **L4** (decision) T3: `category_tag.tag_id` FK is `on delete cascade` (an enablement is
+  configuration, not history, so deleting a tag drops its enablements); `category_id` is cascade
+  too. Tag scoping is an intentional contract change: two existing `ProductManagementTest` cases
+  that assigned a tag without enabling it on the category were updated to enable it first (no
+  coverage weakened). The two `ViteManifestNotFoundException` failures seen mid-task were purely
+  environmental (worktree had no `public/build`); resolved by running `npm run build` once.
+
 - **L2** (user, go-ahead): approved the proposed data model with one scope cut — deep pizza is
   deferred to Slice 4. Slice 2 introduces NO contract changes (no `half` tier, no new
   `pricing_mode`, no half-recipe deduction). Decisions: (1) `pricing_family` stays per product;
