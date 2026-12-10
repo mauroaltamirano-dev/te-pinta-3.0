@@ -149,6 +149,17 @@ deduction (deep-pizza pricing/consumption is deferred to Slice 4).
   out of scope. A one-line `pricing_family` type widening in `product-form-dialog.tsx` was needed
   for the build; the full step-by-step form is T5.
 
+- **L6** (evidence) T5: step-by-step product form (frontend only; backend pricing unchanged).
+  Delegation to a worker was attempted but failed (provider quota), so implemented inline.
+  `utils.ts` adds `pricingFamilyForCategory` (simple->unit, empanada->empanada, pizza->unit).
+  `product-form-dialog.tsx`: family is derived from the selected category (manual "Tipo de
+  precio" selector removed); the half-pizza linking shows for pizza-type categories or an existing
+  link; description/long-description gated on `description_enabled`, ingredients on
+  `ingredients_enabled`; tags limited to the category's `enabled_tag_ids`; new products reveal the
+  rest only after a category is chosen, with an optional `onManageCategories` button. Default
+  family is `unit` (simple), never empanada. tsc + eslint (changed files) + prettier + build
+  clean; PHP Products suite green (694 assertions).
+
 - **L2** (user, go-ahead): approved the proposed data model with one scope cut — deep pizza is
   deferred to Slice 4. Slice 2 introduces NO contract changes (no `half` tier, no new
   `pricing_mode`, no half-recipe deduction). Decisions: (1) `pricing_family` stays per product;

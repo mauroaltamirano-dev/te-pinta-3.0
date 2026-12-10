@@ -28,7 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Product, ProductCategory, ProductTag } from '../types';
-import { empanadaUnitPrice } from '../utils';
+import { empanadaUnitPrice, pricingFamilyForCategory } from '../utils';
 
 interface ProductFormData {
     name: string;
@@ -60,6 +60,7 @@ interface ProductFormDialogProps {
     defaultCategoryId: number | null;
     defaultSubcategoryId: number | null;
     empanadaUnitSurchargePercent: number;
+    onManageCategories?: () => void;
 }
 
 const NO_SUBCATEGORY = 'none';
@@ -74,14 +75,24 @@ export function ProductFormDialog({
     defaultCategoryId,
     defaultSubcategoryId,
     empanadaUnitSurchargePercent,
+    onManageCategories,
 }: ProductFormDialogProps) {
+    const initialCategoryId = product?.category_id ?? defaultCategoryId;
+    const initialCategory =
+        categories.find((category) => category.id === initialCategoryId) ??
+        null;
+    const initialFamily =
+        product?.pricing_family ??
+        (initialCategory
+            ? pricingFamilyForCategory(initialCategory.price_type)
+            : 'unit');
     const form = useForm<ProductFormData>({
         name: product?.name ?? '',
         slug: product?.slug ?? '',
         description: product?.description ?? '',
         long_description: product?.long_description ?? '',
         public_ingredients: product?.public_ingredients ?? '',
-        pricing_family: product?.pricing_family ?? 'empanada',
+        pricing_family: initialFamily,
         pizza_whole_product_id:
             product?.pizza_whole_product_id?.toString() ?? '',
         category_id:
@@ -100,12 +111,23 @@ export function ProductFormDialog({
         remove_image: false,
     });
     const [confirmingDelete, setConfirmingDelete] = useState(false);
-    // Active subcategories of the chosen category, plus the inactive one the product already has.
-    const subcategoryOptions = (
+    const selectedCategory =
         categories.find(
             (category) => category.id.toString() === form.data.category_id,
-        )?.subcategories ?? []
-    ).filter(
+        ) ?? null;
+    // New products pick the category first; the rest of the form appears once one is chosen.
+    const categoryChosen = form.data.category_id !== '';
+    const showRest = product !== null || categoryChosen;
+    const isPizzaCategory = selectedCategory?.price_type === 'pizza';
+    const showDescription = selectedCategory?.description_enabled ?? false;
+    const showIngredients = selectedCategory?.ingredients_enabled ?? false;
+    const enabledTags = selectedCategory
+        ? tags.filter((tag) =>
+              selectedCategory.enabled_tag_ids.includes(tag.id),
+          )
+        : [];
+    // Active subcategories of the chosen category, plus the inactive one the product already has.
+    const subcategoryOptions = (selectedCategory?.subcategories ?? []).filter(
         (subcategory) =>
             subcategory.is_active || subcategory.id === product?.subcategory_id,
     );
@@ -363,89 +385,95 @@ export function ProductFormDialog({
                                 </p>
                             </FormField>
 
-                            <FormField
-                                id="product-description"
-                                label="Descripción breve"
-                                error={form.errors.description}
-                                className="sm:col-span-2"
-                            >
-                                <Textarea
+                            {showDescription && (
+                                <FormField
                                     id="product-description"
-                                    value={form.data.description}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'description',
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-invalid={Boolean(
-                                        form.errors.description,
-                                    )}
-                                    aria-describedby={
-                                        form.errors.description
-                                            ? 'product-description-error'
-                                            : undefined
-                                    }
-                                    maxLength={500}
-                                    rows={3}
-                                />
-                            </FormField>
+                                    label="Descripción breve"
+                                    error={form.errors.description}
+                                    className="sm:col-span-2"
+                                >
+                                    <Textarea
+                                        id="product-description"
+                                        value={form.data.description}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'description',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            form.errors.description,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.description
+                                                ? 'product-description-error'
+                                                : undefined
+                                        }
+                                        maxLength={500}
+                                        rows={3}
+                                    />
+                                </FormField>
+                            )}
 
-                            <FormField
-                                id="product-long-description"
-                                label="Descripción completa para la web"
-                                error={form.errors.long_description}
-                                className="sm:col-span-2"
-                            >
-                                <Textarea
+                            {showDescription && (
+                                <FormField
                                     id="product-long-description"
-                                    value={form.data.long_description}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'long_description',
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-invalid={Boolean(
-                                        form.errors.long_description,
-                                    )}
-                                    aria-describedby={
-                                        form.errors.long_description
-                                            ? 'product-long-description-error'
-                                            : undefined
-                                    }
-                                    maxLength={5000}
-                                    rows={4}
-                                />
-                            </FormField>
+                                    label="Descripción completa para la web"
+                                    error={form.errors.long_description}
+                                    className="sm:col-span-2"
+                                >
+                                    <Textarea
+                                        id="product-long-description"
+                                        value={form.data.long_description}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'long_description',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            form.errors.long_description,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.long_description
+                                                ? 'product-long-description-error'
+                                                : undefined
+                                        }
+                                        maxLength={5000}
+                                        rows={4}
+                                    />
+                                </FormField>
+                            )}
 
-                            <FormField
-                                id="product-public-ingredients"
-                                label="Ingredientes visibles en la web"
-                                error={form.errors.public_ingredients}
-                                className="sm:col-span-2"
-                            >
-                                <Textarea
+                            {showIngredients && (
+                                <FormField
                                     id="product-public-ingredients"
-                                    value={form.data.public_ingredients}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'public_ingredients',
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-invalid={Boolean(
-                                        form.errors.public_ingredients,
-                                    )}
-                                    aria-describedby={
-                                        form.errors.public_ingredients
-                                            ? 'product-public-ingredients-error'
-                                            : undefined
-                                    }
-                                    maxLength={2000}
-                                    rows={3}
-                                />
-                            </FormField>
+                                    label="Ingredientes visibles en la web"
+                                    error={form.errors.public_ingredients}
+                                    className="sm:col-span-2"
+                                >
+                                    <Textarea
+                                        id="product-public-ingredients"
+                                        value={form.data.public_ingredients}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'public_ingredients',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={Boolean(
+                                            form.errors.public_ingredients,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.public_ingredients
+                                                ? 'product-public-ingredients-error'
+                                                : undefined
+                                        }
+                                        maxLength={2000}
+                                        rows={3}
+                                    />
+                                </FormField>
+                            )}
 
                             <FormField
                                 id="product-category"
@@ -463,8 +491,18 @@ export function ProductFormDialog({
                                         value: category.id.toString(),
                                         label: `${category.name}${category.is_active ? '' : ' (inactiva)'}`,
                                     }))}
-                                    onChange={(value) =>
+                                    onChange={(value) => {
+                                        const nextCategory =
+                                            categories.find(
+                                                (category) =>
+                                                    category.id.toString() ===
+                                                    value,
+                                            ) ?? null;
+                                        const nextIsPizza =
+                                            nextCategory?.price_type ===
+                                            'pizza';
                                         // A subcategory belongs to one category: changing it clears the choice.
+                                        // The family is derived from the category; drop the pizza link unless the new category is pizza-type.
                                         form.setData((data) => ({
                                             ...data,
                                             category_id: value,
@@ -472,318 +510,388 @@ export function ProductFormDialog({
                                                 value === data.category_id
                                                     ? data.subcategory_id
                                                     : '',
-                                        }))
-                                    }
+                                            pricing_family: nextCategory
+                                                ? pricingFamilyForCategory(
+                                                      nextCategory.price_type,
+                                                  )
+                                                : data.pricing_family,
+                                            pizza_whole_product_id: nextIsPizza
+                                                ? data.pizza_whole_product_id
+                                                : '',
+                                        }));
+                                    }}
                                 />
                             </FormField>
 
-                            <FormField
-                                id="product-subcategory"
-                                label="Subcategoría (opcional)"
-                                error={form.errors.subcategory_id}
-                            >
-                                <Select
-                                    value={
-                                        form.data.subcategory_id ||
-                                        NO_SUBCATEGORY
-                                    }
-                                    disabled={subcategoryOptions.length === 0}
-                                    onValueChange={(value) =>
-                                        form.setData(
-                                            'subcategory_id',
-                                            value === NO_SUBCATEGORY
-                                                ? ''
-                                                : value,
-                                        )
-                                    }
-                                >
-                                    <SelectTrigger
-                                        id="product-subcategory"
-                                        className="w-full"
-                                        aria-invalid={Boolean(
-                                            form.errors.subcategory_id,
-                                        )}
-                                        aria-describedby={
-                                            form.errors.subcategory_id
-                                                ? 'product-subcategory-error'
-                                                : 'product-subcategory-hint'
-                                        }
+                            {!product && onManageCategories && (
+                                <div className="-mt-1 sm:col-span-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={onManageCategories}
                                     >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectItem value={NO_SUBCATEGORY}>
-                                                Sin subcategoría
-                                            </SelectItem>
-                                            {subcategoryOptions.map(
-                                                (subcategory) => (
-                                                    <SelectItem
-                                                        key={subcategory.id}
-                                                        value={subcategory.id.toString()}
-                                                    >
-                                                        {subcategory.name}
-                                                        {!subcategory.is_active &&
-                                                            ' (inactiva)'}
-                                                    </SelectItem>
-                                                ),
-                                            )}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                                <p
-                                    id="product-subcategory-hint"
-                                    className="text-xs text-muted-foreground"
-                                >
-                                    {subcategoryOptions.length === 0
-                                        ? 'Esta categoría no tiene subcategorías.'
-                                        : 'Solo sirve para filtrar; no cambia precios.'}
-                                </p>
-                            </FormField>
-
-                            <FormField
-                                id="product-sort-order"
-                                label="Orden dentro de la categoría"
-                                error={form.errors.sort_order}
-                            >
-                                <Input
-                                    id="product-sort-order"
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    value={form.data.sort_order}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'sort_order',
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-invalid={Boolean(
-                                        form.errors.sort_order,
-                                    )}
-                                    aria-describedby={
-                                        form.errors.sort_order
-                                            ? 'product-sort-order-error'
-                                            : undefined
-                                    }
-                                    required
-                                />
-                            </FormField>
-                        </div>
-                    </div>
-
-                    <fieldset className="grid gap-3 rounded-lg border border-border/80 p-4">
-                        <legend className="px-1 text-sm font-semibold">
-                            Tipo de precio
-                        </legend>
-                        <Select
-                            value={form.data.pricing_family}
-                            onValueChange={(value: 'empanada' | 'unit') =>
-                                form.setData('pricing_family', value)
-                            }
-                        >
-                            <SelectTrigger id="product-pricing-family">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="empanada">
-                                    Empanada: unidad, media docena y docena
-                                </SelectItem>
-                                <SelectItem value="unit">
-                                    Precio por unidad
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        {(form.data.pricing_family === 'unit' ||
-                            isHalfPizza) && (
-                            <FormField
-                                id="whole-pizza-product"
-                                label="Corresponde a una pizza entera"
-                                error={form.errors.pizza_whole_product_id}
-                            >
-                                <select
-                                    id="whole-pizza-product"
-                                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-                                    value={form.data.pizza_whole_product_id}
-                                    aria-describedby={
-                                        form.errors.pizza_whole_product_id
-                                            ? 'whole-pizza-help whole-pizza-product-error'
-                                            : 'whole-pizza-help'
-                                    }
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'pizza_whole_product_id',
-                                            event.target.value,
-                                        )
-                                    }
-                                >
-                                    <option value="">
-                                        Producto normal (sin vincular)
-                                    </option>
-                                    {isHalfPizza &&
-                                        !wholePizzaOptions.some(
-                                            (option) =>
-                                                option.id.toString() ===
-                                                form.data
-                                                    .pizza_whole_product_id,
-                                        ) && (
-                                            <option
-                                                value={
-                                                    form.data
-                                                        .pizza_whole_product_id
-                                                }
-                                                disabled
-                                            >
-                                                Pizza entera no disponible
-                                            </option>
-                                        )}
-                                    {form.data.pricing_family === 'unit' &&
-                                        wholePizzaOptions.map((option) => (
-                                            <option
-                                                key={option.id}
-                                                value={option.id}
-                                            >
-                                                {option.name}
-                                            </option>
-                                        ))}
-                                </select>
-                                <p
-                                    id="whole-pizza-help"
-                                    className="text-xs text-muted-foreground"
-                                >
-                                    Vinculá la pizza entera para vender este
-                                    producto como media, solo en el local.
-                                    Configurá su consumo físico por separado.
-                                </p>
-                            </FormField>
-                        )}
-                    </fieldset>
-
-                    <fieldset className="grid gap-3 rounded-lg border border-border/80 p-4">
-                        <legend className="px-1 text-sm font-semibold">
-                            {form.data.pricing_family === 'empanada'
-                                ? 'Precios cocinados'
-                                : 'Precio por unidad'}
-                        </legend>
-                        <div
-                            className={cn(
-                                'grid gap-4',
-                                form.data.pricing_family === 'empanada' &&
-                                    'sm:grid-cols-3',
+                                        Crear o editar categorías
+                                    </Button>
+                                </div>
                             )}
-                        >
-                            {form.data.pricing_family === 'unit' ? (
-                                <PriceField
-                                    id="unit-price"
-                                    label={
-                                        isHalfPizza
-                                            ? 'Precio de la media pizza'
-                                            : 'Unidad'
-                                    }
-                                    value={form.data.unit_price}
-                                    error={form.errors.unit_price}
-                                    onChange={(value) =>
-                                        form.setData('unit_price', value)
-                                    }
-                                />
-                            ) : (
-                                <DerivedUnitPrice
-                                    dozen={form.data.dozen_price}
-                                    surchargePercent={
-                                        empanadaUnitSurchargePercent
-                                    }
-                                    error={form.errors.unit_price}
-                                />
+                            {!showRest && (
+                                <p className="text-xs text-muted-foreground sm:col-span-2">
+                                    Elegí la categoría para ver los campos que
+                                    corresponden.
+                                </p>
                             )}
-                            {form.data.pricing_family === 'empanada' && (
+
+                            {showRest && (
                                 <>
-                                    <DerivedHalfDozenPrice
-                                        dozen={form.data.dozen_price}
-                                        surchargePercent={
-                                            empanadaUnitSurchargePercent
-                                        }
-                                    />
-                                    <PriceField
-                                        id="dozen-price"
-                                        label="Docena"
-                                        value={form.data.dozen_price}
-                                        error={form.errors.dozen_price}
-                                        onChange={(value) =>
-                                            form.setData('dozen_price', value)
-                                        }
-                                    />
+                                    <FormField
+                                        id="product-subcategory"
+                                        label="Subcategoría (opcional)"
+                                        error={form.errors.subcategory_id}
+                                    >
+                                        <Select
+                                            value={
+                                                form.data.subcategory_id ||
+                                                NO_SUBCATEGORY
+                                            }
+                                            disabled={
+                                                subcategoryOptions.length === 0
+                                            }
+                                            onValueChange={(value) =>
+                                                form.setData(
+                                                    'subcategory_id',
+                                                    value === NO_SUBCATEGORY
+                                                        ? ''
+                                                        : value,
+                                                )
+                                            }
+                                        >
+                                            <SelectTrigger
+                                                id="product-subcategory"
+                                                className="w-full"
+                                                aria-invalid={Boolean(
+                                                    form.errors.subcategory_id,
+                                                )}
+                                                aria-describedby={
+                                                    form.errors.subcategory_id
+                                                        ? 'product-subcategory-error'
+                                                        : 'product-subcategory-hint'
+                                                }
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectGroup>
+                                                    <SelectItem
+                                                        value={NO_SUBCATEGORY}
+                                                    >
+                                                        Sin subcategoría
+                                                    </SelectItem>
+                                                    {subcategoryOptions.map(
+                                                        (subcategory) => (
+                                                            <SelectItem
+                                                                key={
+                                                                    subcategory.id
+                                                                }
+                                                                value={subcategory.id.toString()}
+                                                            >
+                                                                {
+                                                                    subcategory.name
+                                                                }
+                                                                {!subcategory.is_active &&
+                                                                    ' (inactiva)'}
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectGroup>
+                                            </SelectContent>
+                                        </Select>
+                                        <p
+                                            id="product-subcategory-hint"
+                                            className="text-xs text-muted-foreground"
+                                        >
+                                            {subcategoryOptions.length === 0
+                                                ? 'Esta categoría no tiene subcategorías.'
+                                                : 'Solo sirve para filtrar; no cambia precios.'}
+                                        </p>
+                                    </FormField>
+
+                                    <FormField
+                                        id="product-sort-order"
+                                        label="Orden dentro de la categoría"
+                                        error={form.errors.sort_order}
+                                    >
+                                        <Input
+                                            id="product-sort-order"
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            value={form.data.sort_order}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'sort_order',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={Boolean(
+                                                form.errors.sort_order,
+                                            )}
+                                            aria-describedby={
+                                                form.errors.sort_order
+                                                    ? 'product-sort-order-error'
+                                                    : undefined
+                                            }
+                                            required
+                                        />
+                                    </FormField>
                                 </>
                             )}
                         </div>
-                    </fieldset>
+                    </div>
 
-                    <fieldset
-                        className="grid gap-3 rounded-lg border border-border/80 p-4"
-                        aria-describedby={
-                            tagError ? 'product-tags-error' : undefined
-                        }
-                    >
-                        <legend className="px-1 text-sm font-semibold">
-                            Etiquetas
-                        </legend>
-                        <div className="flex flex-wrap gap-4">
-                            {tags.map((tag) => (
-                                <label
-                                    key={tag.id}
-                                    className="flex cursor-pointer items-center gap-2 text-sm"
+                    {showRest && (
+                        <>
+                            <fieldset className="grid gap-3 rounded-lg border border-border/80 p-4">
+                                <legend className="px-1 text-sm font-semibold">
+                                    Tipo de precio
+                                </legend>
+                                <p className="text-xs text-muted-foreground">
+                                    {selectedCategory?.price_type === 'empanada'
+                                        ? 'Empanada: unidad, media docena y docena (lo define la categoría).'
+                                        : selectedCategory?.price_type ===
+                                            'pizza'
+                                          ? 'Pizza: precio por unidad; podés vincular una pizza entera para vender la media.'
+                                          : 'Simple: precio por unidad (lo define la categoría).'}
+                                </p>
+                                {(isPizzaCategory || isHalfPizza) && (
+                                    <FormField
+                                        id="whole-pizza-product"
+                                        label="Corresponde a una pizza entera"
+                                        error={
+                                            form.errors.pizza_whole_product_id
+                                        }
+                                    >
+                                        <select
+                                            id="whole-pizza-product"
+                                            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                            value={
+                                                form.data.pizza_whole_product_id
+                                            }
+                                            aria-describedby={
+                                                form.errors
+                                                    .pizza_whole_product_id
+                                                    ? 'whole-pizza-help whole-pizza-product-error'
+                                                    : 'whole-pizza-help'
+                                            }
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'pizza_whole_product_id',
+                                                    event.target.value,
+                                                )
+                                            }
+                                        >
+                                            <option value="">
+                                                Producto normal (sin vincular)
+                                            </option>
+                                            {isHalfPizza &&
+                                                !wholePizzaOptions.some(
+                                                    (option) =>
+                                                        option.id.toString() ===
+                                                        form.data
+                                                            .pizza_whole_product_id,
+                                                ) && (
+                                                    <option
+                                                        value={
+                                                            form.data
+                                                                .pizza_whole_product_id
+                                                        }
+                                                        disabled
+                                                    >
+                                                        Pizza entera no
+                                                        disponible
+                                                    </option>
+                                                )}
+                                            {form.data.pricing_family ===
+                                                'unit' &&
+                                                wholePizzaOptions.map(
+                                                    (option) => (
+                                                        <option
+                                                            key={option.id}
+                                                            value={option.id}
+                                                        >
+                                                            {option.name}
+                                                        </option>
+                                                    ),
+                                                )}
+                                        </select>
+                                        <p
+                                            id="whole-pizza-help"
+                                            className="text-xs text-muted-foreground"
+                                        >
+                                            Vinculá la pizza entera para vender
+                                            este producto como media, solo en el
+                                            local. Configurá su consumo físico
+                                            por separado.
+                                        </p>
+                                    </FormField>
+                                )}
+                            </fieldset>
+
+                            <fieldset className="grid gap-3 rounded-lg border border-border/80 p-4">
+                                <legend className="px-1 text-sm font-semibold">
+                                    {form.data.pricing_family === 'empanada'
+                                        ? 'Precios cocinados'
+                                        : 'Precio por unidad'}
+                                </legend>
+                                <div
+                                    className={cn(
+                                        'grid gap-4',
+                                        form.data.pricing_family ===
+                                            'empanada' && 'sm:grid-cols-3',
+                                    )}
                                 >
-                                    <Checkbox
-                                        checked={form.data.tags.includes(
-                                            tag.id,
-                                        )}
-                                        onCheckedChange={(checked) =>
-                                            toggleTag(tag.id, checked === true)
-                                        }
-                                        aria-invalid={Boolean(tagError)}
-                                        aria-describedby={
-                                            tagError
-                                                ? 'product-tags-error'
-                                                : undefined
-                                        }
-                                    />
-                                    {tag.name}
-                                </label>
-                            ))}
-                        </div>
-                        <FieldError
-                            id="product-tags-error"
-                            message={tagError}
-                        />
-                    </fieldset>
+                                    {form.data.pricing_family === 'unit' ? (
+                                        <PriceField
+                                            id="unit-price"
+                                            label={
+                                                isHalfPizza
+                                                    ? 'Precio de la media pizza'
+                                                    : 'Unidad'
+                                            }
+                                            value={form.data.unit_price}
+                                            error={form.errors.unit_price}
+                                            onChange={(value) =>
+                                                form.setData(
+                                                    'unit_price',
+                                                    value,
+                                                )
+                                            }
+                                        />
+                                    ) : (
+                                        <DerivedUnitPrice
+                                            dozen={form.data.dozen_price}
+                                            surchargePercent={
+                                                empanadaUnitSurchargePercent
+                                            }
+                                            error={form.errors.unit_price}
+                                        />
+                                    )}
+                                    {form.data.pricing_family ===
+                                        'empanada' && (
+                                        <>
+                                            <DerivedHalfDozenPrice
+                                                dozen={form.data.dozen_price}
+                                                surchargePercent={
+                                                    empanadaUnitSurchargePercent
+                                                }
+                                            />
+                                            <PriceField
+                                                id="dozen-price"
+                                                label="Docena"
+                                                value={form.data.dozen_price}
+                                                error={form.errors.dozen_price}
+                                                onChange={(value) =>
+                                                    form.setData(
+                                                        'dozen_price',
+                                                        value,
+                                                    )
+                                                }
+                                            />
+                                        </>
+                                    )}
+                                </div>
+                            </fieldset>
 
-                    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/80 p-4">
-                        <Checkbox
-                            checked={form.data.is_available}
-                            onCheckedChange={(checked) =>
-                                form.setData('is_available', checked === true)
-                            }
-                            aria-invalid={Boolean(form.errors.is_available)}
-                            aria-describedby={
-                                form.errors.is_available
-                                    ? 'product-availability-error'
-                                    : undefined
-                            }
-                            aria-required="true"
-                        />
-                        <span>
-                            <span className="block text-sm font-semibold">
-                                Disponible para la venta
-                            </span>
-                            <span className="mt-1 block text-xs text-muted-foreground">
-                                Los productos disponibles aparecen en el menú
-                                público y se pueden vender desde el POS.
-                            </span>
-                            <FieldError
-                                id="product-availability-error"
-                                message={form.errors.is_available}
-                            />
-                        </span>
-                    </label>
+                            <fieldset
+                                className="grid gap-3 rounded-lg border border-border/80 p-4"
+                                aria-describedby={
+                                    tagError ? 'product-tags-error' : undefined
+                                }
+                            >
+                                <legend className="px-1 text-sm font-semibold">
+                                    Etiquetas
+                                </legend>
+                                {enabledTags.length === 0 ? (
+                                    <p className="text-xs text-muted-foreground">
+                                        Esta categoría no habilita etiquetas.
+                                        Habilitalas desde “Gestionar
+                                        categorías”.
+                                    </p>
+                                ) : (
+                                    <div className="flex flex-wrap gap-4">
+                                        {enabledTags.map((tag) => (
+                                            <label
+                                                key={tag.id}
+                                                className="flex cursor-pointer items-center gap-2 text-sm"
+                                            >
+                                                <Checkbox
+                                                    checked={form.data.tags.includes(
+                                                        tag.id,
+                                                    )}
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleTag(
+                                                            tag.id,
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-invalid={Boolean(
+                                                        tagError,
+                                                    )}
+                                                    aria-describedby={
+                                                        tagError
+                                                            ? 'product-tags-error'
+                                                            : undefined
+                                                    }
+                                                />
+                                                {tag.name}
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                <FieldError
+                                    id="product-tags-error"
+                                    message={tagError}
+                                />
+                            </fieldset>
+
+                            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/80 p-4">
+                                <Checkbox
+                                    checked={form.data.is_available}
+                                    onCheckedChange={(checked) =>
+                                        form.setData(
+                                            'is_available',
+                                            checked === true,
+                                        )
+                                    }
+                                    aria-invalid={Boolean(
+                                        form.errors.is_available,
+                                    )}
+                                    aria-describedby={
+                                        form.errors.is_available
+                                            ? 'product-availability-error'
+                                            : undefined
+                                    }
+                                    aria-required="true"
+                                />
+                                <span>
+                                    <span className="block text-sm font-semibold">
+                                        Disponible para la venta
+                                    </span>
+                                    <span className="mt-1 block text-xs text-muted-foreground">
+                                        Los productos disponibles aparecen en el
+                                        menú público y se pueden vender desde el
+                                        POS.
+                                    </span>
+                                    <FieldError
+                                        id="product-availability-error"
+                                        message={form.errors.is_available}
+                                    />
+                                </span>
+                            </label>
+                        </>
+                    )}
 
                     {product && confirmingDelete && (
                         <div

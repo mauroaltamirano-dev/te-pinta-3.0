@@ -355,6 +355,7 @@ export default function Products({
                         )?.id ?? null
                     }
                     empanadaUnitSurchargePercent={empanadaUnitSurchargePercent}
+                    onManageCategories={() => setCategoryDialogOpen(true)}
                 />
             )}
             <CategoryManagerDialog
