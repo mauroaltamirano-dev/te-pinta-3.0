@@ -77,6 +77,14 @@ export function inventoryUnitName(
     );
 }
 
+/**
+ * Link to the inventory list focused on an item by name. There is no per-item
+ * detail route; the list filters by a case- and accent-insensitive name substring.
+ */
+export function inventoryItemHref(name: string): string {
+    return `/admin/inventory?search=${encodeURIComponent(name)}`;
+}
+
 export const itemKinds: Record<string, string> = {
     raw_material: 'Materia prima',
     semi_finished: 'Semielaborado',

@@ -8,6 +8,7 @@ import {
     consumptionExample,
     editableDecimal,
     formatInventoryQuantity,
+    inventoryItemHref,
     inventoryUnitName,
 } from '@/features/inventory/presentation';
 
@@ -142,7 +143,15 @@ export default function ProductConsumption({
                             <ul>
                                 {v.components.map((c) => (
                                     <li key={c.inventory_item_id}>
-                                        {c.item.name} —{' '}
+                                        <Link
+                                            className="underline"
+                                            href={inventoryItemHref(
+                                                c.item.name,
+                                            )}
+                                        >
+                                            {c.item.name}
+                                        </Link>{' '}
+                                        —{' '}
                                         {formatInventoryQuantity(
                                             c.quantity,
                                             c.unit?.code ??

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     formatInventoryQuantity,
+    inventoryItemHref,
     inventoryUnitLabel,
 } from '@/features/inventory/presentation';
 import { PageLinks } from '@/features/inventory/recipes/page-links';
@@ -105,7 +106,15 @@ export default function ShowRecipe({
                         Versión {v.version} ·{' '}
                         {v.is_active ? 'Actual' : 'Retirada'}
                     </h2>
-                    <p>Item producido: {v.output_item.name}</p>
+                    <p>
+                        Item producido:{' '}
+                        <Link
+                            className="underline"
+                            href={inventoryItemHref(v.output_item.name)}
+                        >
+                            {v.output_item.name}
+                        </Link>
+                    </p>
                     <p>
                         {v.scale_by_output
                             ? 'Fórmula por unidad:'
@@ -118,8 +127,14 @@ export default function ShowRecipe({
                     <ul className="grid gap-2">
                         {v.ingredients.map((i) => (
                             <li key={i.id}>
-                                {i.item.name}:{' '}
-                                {formatInventoryQuantity(i.quantity, i.unit)} ·{' '}
+                                <Link
+                                    className="underline"
+                                    href={inventoryItemHref(i.item.name)}
+                                >
+                                    {i.item.name}
+                                </Link>
+                                : {formatInventoryQuantity(i.quantity, i.unit)}{' '}
+                                ·{' '}
                                 {money(
                                     v.current_cost.ingredients.find(
                                         (line) =>
