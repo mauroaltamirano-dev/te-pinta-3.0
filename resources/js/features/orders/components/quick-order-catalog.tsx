@@ -1,5 +1,5 @@
 import { ImageIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AdminModuleNavigation } from '@/components/shared/admin-module-navigation';
 import {
     filterBySubcategory,
@@ -22,17 +22,12 @@ export function QuickOrderCatalog({
     today: string;
 }) {
     const { stockByProduct, stale } = useSalesStock();
-    const categories = useMemo(
-        () =>
-            Array.from(
-                new Map(
-                    products.map((product) => [
-                        product.category.id,
-                        product.category,
-                    ]),
-                ).values(),
-            ),
-        [products],
+    // The React Compiler memoizes this automatically; a manual useMemo here
+    // could not be preserved.
+    const categories = Array.from(
+        new Map(
+            products.map((product) => [product.category.id, product.category]),
+        ).values(),
     );
     const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
     const [activeSubcategory, setActiveSubcategory] = useState<number | 'all'>(
