@@ -169,6 +169,10 @@ deduction (deep-pizza pricing/consumption is deferred to Slice 4).
   pre-existing React-Compiler lint errors in `pages/admin/products/index.tsx:52,57` remain
   out of scope.
 
+- **L8** (evidence) e2e `tests/e2e/category-subcategories.spec.ts` (covers the category manager
+  dialog and the product editor, both touched here): 10/10 green across desktop + mobile
+  (`testing_playwright` DB, port 8099). Ephemeral test DBs dropped afterwards. All ODD tasks done.
+
 - **L2** (user, go-ahead): approved the proposed data model with one scope cut — deep pizza is
   deferred to Slice 4. Slice 2 introduces NO contract changes (no `half` tier, no new
   `pricing_mode`, no half-recipe deduction). Decisions: (1) `pricing_family` stays per product;
