@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { AdminPageShell } from '@/components/shared/admin-page-shell';
+import { SearchableSelect } from '@/components/shared/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -25,7 +26,6 @@ export default function CreateProduction({
     business_today: string;
 }) {
     const permissions = usePage().props.auth?.permissions ?? [];
-    const [search, setSearch] = useState('');
     const [key] = useState(() => crypto.randomUUID());
     const form = useForm({
         recipe_version_id: String(versions.length === 1 ? versions[0].id : ''),
@@ -75,54 +75,34 @@ export default function CreateProduction({
                             form.post('/admin/inventory/production');
                         }}
                     >
-                        <FormField id="production-search" label="Buscar receta">
-                            <Input
-                                id="production-search"
-                                type="search"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                            />
-                        </FormField>
                         <FormField
                             id="production-version"
                             label="Receta vigente"
                         >
-                            <select
+                            <SearchableSelect
                                 id="production-version"
-                                className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
                                 value={form.data.recipe_version_id}
                                 required
-                                onChange={(e) => {
+                                placeholder="Seleccionar receta"
+                                searchPlaceholder="Buscar receta"
+                                emptyText="No hay recetas que coincidan"
+                                options={versions.map((v) => ({
+                                    value: String(v.id),
+                                    label: `${v.recipe_name_snapshot} · v${v.version}`,
+                                }))}
+                                onChange={(value) => {
                                     const v = versions.find(
-                                        (v) => String(v.id) === e.target.value,
+                                        (v) => String(v.id) === value,
                                     );
                                     form.setData({
                                         ...form.data,
-                                        recipe_version_id: e.target.value,
+                                        recipe_version_id: value,
                                         output_unit_id: String(
                                             v?.output_unit_id ?? '',
                                         ),
                                     });
                                 }}
-                            >
-                                <option value="">Seleccionar receta</option>
-                                {versions
-                                    .filter(
-                                        (v) =>
-                                            v.id === version?.id ||
-                                            v.recipe_name_snapshot
-                                                .toLocaleLowerCase()
-                                                .includes(
-                                                    search.toLocaleLowerCase(),
-                                                ),
-                                    )
-                                    .map((v) => (
-                                        <option key={v.id} value={v.id}>
-                                            {v.recipe_name_snapshot} · v
-                                            {v.version}
-                                        </option>
-                                    ))}
-                            </select>
+                            />
                         </FormField>
                         {version && (
                             <aside className="grid gap-2 rounded-lg border border-admin-border p-4">

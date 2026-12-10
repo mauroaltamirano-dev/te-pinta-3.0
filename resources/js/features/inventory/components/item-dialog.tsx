@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/shared/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -124,30 +125,27 @@ export function ItemDialog({
                         label="Categoría"
                         error={form.errors.category_id}
                     >
-                        <select
+                        <SearchableSelect
                             id="item-category"
-                            className={selectClass}
                             value={form.data.category_id}
-                            onChange={(event) =>
-                                form.setData('category_id', event.target.value)
-                            }
                             required
-                        >
-                            {categories
+                            placeholder="Seleccionar categoría"
+                            searchPlaceholder="Buscar categoría"
+                            emptyText="No hay categorías que coincidan"
+                            options={categories
                                 .filter(
                                     (category) =>
                                         category.is_active ||
                                         category.id === item?.category_id,
                                 )
-                                .map((category) => (
-                                    <option
-                                        key={category.id}
-                                        value={category.id}
-                                    >
-                                        {category.name}
-                                    </option>
-                                ))}
-                        </select>
+                                .map((category) => ({
+                                    value: String(category.id),
+                                    label: category.name,
+                                }))}
+                            onChange={(value) =>
+                                form.setData('category_id', value)
+                            }
+                        />
                     </FormField>
                     <FormField
                         id="item-kind"
