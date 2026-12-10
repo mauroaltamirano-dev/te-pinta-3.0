@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { InsumoSelect } from '@/features/inventory/components/insumo-select';
 import {
     consumptionExample,
+    editableDecimal,
     formatInventoryQuantity,
     inventoryUnitName,
 } from '@/features/inventory/presentation';
@@ -70,7 +71,7 @@ export default function ProductConsumption({
             definition?.current_version?.components.map((c) => ({
                 inventory_item_id: String(c.inventory_item_id),
                 unit_id: String(c.unit_id),
-                quantity: c.quantity,
+                quantity: editableDecimal(c.quantity),
             })) ?? [],
     });
     const versions =
