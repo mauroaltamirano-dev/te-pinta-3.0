@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/features/inventory/components/form-field';
+import { InsumoSelect } from '@/features/inventory/components/insumo-select';
 import {
     editableDecimal,
     inventoryUnitName,
@@ -25,7 +25,6 @@ export function RecipeForm({
     initialName?: string;
     mode?: 'create' | 'first' | 'version' | 'correct';
 }) {
-    const [search, setSearch] = useState('');
     const form = useForm({
         name: initialName,
         scale_by_output: initial?.scale_by_output ?? false,
@@ -102,18 +101,19 @@ export function RecipeForm({
                     label="Item producido"
                     error={errors.output_inventory_item_id}
                 >
-                    <select
+                    <InsumoSelect
                         id="recipe-output"
-                        className={selectClass}
+                        items={outputItems}
                         value={form.data.output_inventory_item_id}
+                        placeholder="Seleccionar item"
                         required
-                        onChange={(e) => {
+                        onChange={(value) => {
                             const i = outputItems.find(
-                                (i) => String(i.id) === e.target.value,
+                                (i) => String(i.id) === value,
                             );
                             form.setData({
                                 ...form.data,
-                                output_inventory_item_id: e.target.value,
+                                output_inventory_item_id: value,
                                 scale_by_output: false,
                                 expected_output_quantity: form.data
                                     .scale_by_output
@@ -124,14 +124,7 @@ export function RecipeForm({
                                 ),
                             });
                         }}
-                    >
-                        <option value="">Seleccionar item</option>
-                        {outputItems.map((i) => (
-                            <option key={i.id} value={i.id}>
-                                {i.name}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </FormField>
                 {!form.data.scale_by_output && (
                     <>
@@ -216,18 +209,6 @@ export function RecipeForm({
                     </select>
                 </FormField>
             )}
-            <FormField
-                id="ingredient-search"
-                label="Buscar ingredientes"
-                hint="Por nombre, categoría o clasificación."
-            >
-                <Input
-                    id="ingredient-search"
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                />
-            </FormField>
             <fieldset className="grid gap-4">
                 <legend className="mb-3 font-semibold">
                     {form.data.scale_by_output
@@ -237,13 +218,6 @@ export function RecipeForm({
                 {form.data.ingredients.map((row, index) => {
                     const item = items.find(
                         (i) => String(i.id) === row.inventory_item_id,
-                    );
-                    const visible = items.filter(
-                        (i) =>
-                            String(i.id) === row.inventory_item_id ||
-                            `${i.name} ${i.category.name} ${i.kind ?? ''}`
-                                .toLocaleLowerCase()
-                                .includes(search.toLocaleLowerCase()),
                     );
 
                     return (
@@ -260,31 +234,22 @@ export function RecipeForm({
                                     ]
                                 }
                             >
-                                <select
+                                <InsumoSelect
                                     id={`ingredient-${index}`}
-                                    className={selectClass}
+                                    items={items}
                                     value={row.inventory_item_id}
-                                    required
-                                    onChange={(e) => {
+                                    onChange={(value) => {
                                         const i = items.find(
-                                            (i) =>
-                                                String(i.id) === e.target.value,
+                                            (i) => String(i.id) === value,
                                         );
                                         updateIngredient(index, {
-                                            inventory_item_id: e.target.value,
+                                            inventory_item_id: value,
                                             unit_id: String(
                                                 i?.default_input_unit_id ?? '',
                                             ),
                                         });
                                     }}
-                                >
-                                    <option value="">Seleccionar insumo</option>
-                                    {visible.map((i) => (
-                                        <option key={i.id} value={i.id}>
-                                            {i.name} · {i.category.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                             </FormField>
                             <FormField
                                 id={`ingredient-quantity-${index}`}

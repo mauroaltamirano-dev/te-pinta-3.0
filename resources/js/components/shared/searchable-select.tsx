@@ -222,9 +222,7 @@ export function SearchableSelect({
                         aria-expanded
                         aria-controls={listId}
                         aria-activedescendant={
-                            activeValue
-                                ? `${listId}-${activeValue}`
-                                : undefined
+                            activeValue ? `${listId}-${activeValue}` : undefined
                         }
                         value={search}
                         placeholder={searchPlaceholder}

@@ -7,6 +7,7 @@ export interface RecipeItem {
     default_input_unit_id: number;
     category: { id: number; name: string };
     base_unit: InventoryUnit;
+    stock_quantity: string;
     reference_mass_grams_per_unit: string | null;
 }
 export interface RecipeOptions {

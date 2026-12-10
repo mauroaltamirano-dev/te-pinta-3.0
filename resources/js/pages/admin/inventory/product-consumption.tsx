@@ -3,10 +3,10 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { InsumoSelect } from '@/features/inventory/components/insumo-select';
 import {
     consumptionExample,
     formatInventoryQuantity,
-    inventoryItemKindLabel,
     inventoryUnitName,
 } from '@/features/inventory/presentation';
 
@@ -23,6 +23,8 @@ type Item = {
     default_input_unit_id: number;
     category: { name: string };
     kind: string;
+    base_unit: { code: string; symbol: string };
+    stock_quantity: string;
 };
 type Component = {
     inventory_item_id: number;
@@ -55,7 +57,6 @@ export default function ProductConsumption({
     units: Unit[];
 }) {
     const [view, setView] = useState<'current' | 'retired'>('current');
-    const [search, setSearch] = useState('');
     const form = useForm<{
         mode: 'consume' | 'no_inventory';
         components: {
@@ -72,11 +73,6 @@ export default function ProductConsumption({
                 quantity: c.quantity,
             })) ?? [],
     });
-    const eligible = items.filter((i) =>
-        `${i.name} ${i.category.name} ${i.kind} ${inventoryItemKindLabel(i.kind)}`
-            .toLocaleLowerCase()
-            .includes(search.toLocaleLowerCase()),
-    );
     const versions =
         definition?.versions.filter((v) =>
             view === 'current' ? v.is_active : !v.is_active,
@@ -206,15 +202,6 @@ export default function ProductConsumption({
                         </p>
                     ) : (
                         <>
-                            <label>
-                                Buscar insumo por nombre, categoría o
-                                clasificación
-                                <input
-                                    className="block w-full rounded border p-2"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                />
-                            </label>
                             <div
                                 aria-hidden="true"
                                 className={`hidden gap-3 border-b border-admin-border px-2 pb-2 text-xs font-medium text-admin-text-secondary md:grid ${componentColumns}`}
@@ -229,14 +216,6 @@ export default function ProductConsumption({
                                 const item = items.find(
                                     (i) => String(i.id) === c.inventory_item_id,
                                 );
-                                const choices =
-                                    eligible.some(
-                                        (i) =>
-                                            String(i.id) ===
-                                            c.inventory_item_id,
-                                    ) || !item
-                                        ? eligible
-                                        : [item, ...eligible];
                                 const unit = units.find(
                                     (u) => String(u.id) === c.unit_id,
                                 );
@@ -258,43 +237,28 @@ export default function ProductConsumption({
                                             >
                                                 Insumo
                                             </label>
-                                            <select
+                                            <InsumoSelect
                                                 id={`component-item-${index}`}
                                                 aria-label={`Insumo ${n}`}
-                                                className={selectClass}
+                                                items={items}
                                                 value={c.inventory_item_id}
-                                                onChange={(e) => {
+                                                placeholder="Elegir insumo"
+                                                onChange={(value) => {
                                                     const selected = items.find(
                                                         (i) =>
                                                             String(i.id) ===
-                                                            e.target.value,
+                                                            value,
                                                     );
                                                     change(index, {
                                                         inventory_item_id:
-                                                            e.target.value,
+                                                            value,
                                                         unit_id: String(
                                                             selected?.default_input_unit_id ??
                                                                 '',
                                                         ),
                                                     });
                                                 }}
-                                            >
-                                                <option value="">
-                                                    Elegir insumo
-                                                </option>
-                                                {choices.map((i) => (
-                                                    <option
-                                                        key={i.id}
-                                                        value={i.id}
-                                                    >
-                                                        {i.name} ·{' '}
-                                                        {i.category.name} ·{' '}
-                                                        {inventoryItemKindLabel(
-                                                            i.kind,
-                                                        )}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            />
                                         </div>
                                         <div className="grid gap-1">
                                             <label

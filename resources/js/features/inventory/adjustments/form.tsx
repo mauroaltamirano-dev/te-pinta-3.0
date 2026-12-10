@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/features/inventory/components/form-field';
+import { InsumoSelect } from '@/features/inventory/components/insumo-select';
 import {
     formatInventoryQuantity,
     inventoryUnitName,
@@ -167,29 +168,20 @@ export function AdjustmentForm({
                 label="Item"
                 error={errors.inventory_item_id}
             >
-                <select
-                    {...attrs('inventory_item_id')}
+                <InsumoSelect
                     id="adjustment-inventory_item_id"
-                    className="min-h-11 w-full min-w-0 rounded-md border bg-admin-canvas px-3"
-                    required
+                    items={items}
                     value={form.data.inventory_item_id}
-                    onChange={(e) => {
-                        const i = items.find(
-                            (i) => String(i.id) === e.target.value,
-                        );
+                    placeholder="Seleccionar item"
+                    required
+                    onChange={(value) => {
+                        const i = items.find((i) => String(i.id) === value);
                         update({
-                            inventory_item_id: e.target.value,
+                            inventory_item_id: value,
                             unit_id: String(i?.default_input_unit_id ?? ''),
                         });
                     }}
-                >
-                    <option value="">Seleccionar item</option>
-                    {items.map((i) => (
-                        <option key={i.id} value={i.id}>
-                            {i.name} · {i.category.name}
-                        </option>
-                    ))}
-                </select>
+                />
             </FormField>
             <FormField
                 id="adjustment-type"
