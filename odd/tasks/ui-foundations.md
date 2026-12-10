@@ -128,4 +128,29 @@ is required, STOP and report (belongs to Slice 4).
   it from read models as SUM(inventory_stock_movements.quantity) in the item's base unit.
 - L5 (discovery): `BuildRecipeCurrentCost::buildMany` returns `status`
   (complete|unreliable|partial|unknown), per-ingredient `fallback` codes and `inventory_item_id`
-  but no item name; S5 needs the missing input's display name surfaced to the UI.
+  but no item name; S5 needs the missing input's display name surfaced to the UI. Resolved in
+  the UI by mapping `current_cost.ingredients[].recipe_ingredient_id` to the version's ingredient
+  names, so no backend change was needed for S5.
+- L6 (scope boundary, S3): there is no per-item inventory detail route (only `items.update`), so
+  item links target the filtered inventory list (`/admin/inventory?search=`). A direct
+  recipe↔product-consumption link needs a product–recipe relationship absent from current read
+  models; adding it would exceed the stock-only read-model allowance and approach Slice 4, so it
+  was left out. The item-page links connect the chain product → consumption → item ← recipe output.
+- L7 (verification environment): this worktree has no `vendor/` or `node_modules/`, and the Sail
+  container mounts the main clone, so `make check` (composer ci:check + npm build + phpunit) could
+  not run here. Verified via host Node 24 (`node --test`), and `tsc`/`eslint`/`prettier` through a
+  symlink to the main clone's `node_modules` plus its generated Wayfinder `routes`/`actions`.
+  PHP verified with `php -l` and `pint --test`; phpstan and phpunit were not executed here and
+  run in CI/main. Focused PHP tests were added (InventoryAdminHttpTest, RecipeLifecycleTest).
+
+## Commit evidence
+
+- T1 `efa157a` feat: searchable grouped select primitive
+- T2 `a8af54c` feat: expose current stock in recipe/consumption/adjustment pickers
+- T3 `2197649` feat: use searchable grouped insumo select with stock in pickers
+- T4 `62aadd7` feat: make long recipe and category selects searchable
+- T5 `9876494` fix: drop trailing zeros on decimal form prefills
+- T6 `85588d5` feat: link recipe and consumption rows to the insumo item page
+- T7 `24da25f` feat: show current stock of output item and ingredients on recipe detail
+- T8 `c039ef8` fix: distinguish known from unknown recipe cost and name the missing input
+- T9 docs(inventory): this slice (INVENTORY.md + DESIGN_SYSTEM.md)
