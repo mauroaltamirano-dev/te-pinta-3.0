@@ -340,6 +340,18 @@ final class RecipeLifecycleTest extends TestCase
     }
 
     /** @return array<string, mixed> */
+    public function test_recipe_detail_exposes_current_stock_for_output_and_ingredients(): void
+    {
+        [$admin, , , , $recipe] = $this->fixture();
+
+        $this->actingAs($admin)
+            ->get('/admin/inventory/recipes/'.$recipe->id)
+            ->assertInertia(fn (AssertableInertia $p) => $p
+                ->component('admin/inventory/recipes/show')
+                ->where('versions.data.0.output_item.stock_quantity', '0.000000')
+                ->where('versions.data.0.ingredients.0.item.stock_quantity', '1000.000000'));
+    }
+
     private function itemValues(InventoryItem $item): array
     {
         return ['category_id' => $item->inventory_category_id, 'name' => $item->name, 'tracks_stock' => true, 'unit_family' => 'weight',

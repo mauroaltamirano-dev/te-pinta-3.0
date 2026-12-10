@@ -64,7 +64,12 @@ final class RecipeController
         $versions = $recipe->versions()
             ->where('is_active', $view === 'current')
             ->when($view === 'retired', fn ($query) => $query->where('is_sealed', true))
-            ->with('outputItem.baseUnit', 'outputUnit', 'ingredients.item.baseUnit', 'ingredients.item.category', 'ingredients.unit')
+            ->with([
+                'outputItem' => fn ($query) => $query->withStockQuantity()->with('baseUnit'),
+                'outputUnit',
+                'ingredients.item' => fn ($query) => $query->withStockQuantity()->with('baseUnit', 'category'),
+                'ingredients.unit',
+            ])
             ->latest('version')
             ->paginate(10)
             ->appends(['view' => $view]);

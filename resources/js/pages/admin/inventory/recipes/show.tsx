@@ -113,7 +113,12 @@ export default function ShowRecipe({
                             href={inventoryItemHref(v.output_item.name)}
                         >
                             {v.output_item.name}
-                        </Link>
+                        </Link>{' '}
+                        · Stock actual:{' '}
+                        {formatInventoryQuantity(
+                            v.output_item.stock_quantity,
+                            v.output_item.base_unit,
+                        )}
                     </p>
                     <p>
                         {v.scale_by_output
@@ -140,6 +145,11 @@ export default function ShowRecipe({
                                         (line) =>
                                             line.recipe_ingredient_id === i.id,
                                     )?.estimated_cost ?? null,
+                                )}{' '}
+                                · Stock:{' '}
+                                {formatInventoryQuantity(
+                                    i.item.stock_quantity,
+                                    i.item.base_unit,
                                 )}
                                 {i.reference_mass_grams && (
                                     <span>
