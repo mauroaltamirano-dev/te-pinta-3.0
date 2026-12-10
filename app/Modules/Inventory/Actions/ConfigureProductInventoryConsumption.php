@@ -2,6 +2,8 @@
 
 namespace App\Modules\Inventory\Actions;
 
+use App\Modules\Inventory\Events\ProductConsumptionConfigured;
+use App\Modules\Inventory\Models\DerivedProductConsumption;
 use App\Modules\Inventory\Models\InventoryItem;
 use App\Modules\Inventory\Models\InventoryUnit;
 use App\Modules\Inventory\Models\ProductInventoryConsumptionDefinition;
@@ -9,6 +11,7 @@ use App\Modules\Inventory\Models\ProductInventoryConsumptionVersion;
 use App\Modules\Inventory\Support\DecimalMath;
 use App\Modules\Inventory\Support\UnitConverter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -17,9 +20,9 @@ final readonly class ConfigureProductInventoryConsumption
     public function __construct(private UnitConverter $converter) {}
 
     /** @param list<array{inventory_item_id:int,quantity:string,unit_id:int}> $components */
-    public function execute(int $productId, string $mode, array $components, int $adminId): ProductInventoryConsumptionDefinition
+    public function execute(int $productId, string $mode, array $components, int $adminId, bool $derived = false): ProductInventoryConsumptionDefinition
     {
-        return DB::transaction(function () use ($productId, $mode, $components, $adminId): ProductInventoryConsumptionDefinition {
+        return DB::transaction(function () use ($productId, $mode, $components, $adminId, $derived): ProductInventoryConsumptionDefinition {
             $product = DB::table('products')->where('id', $productId)->whereNull('deleted_at')->lockForUpdate()->first();
             if ($product === null || ! in_array($mode, ['consume', 'no_inventory'], true)) {
                 throw ValidationException::withMessages(['mode' => 'Elegí si el producto consume insumos o no usa inventario.']);
@@ -32,7 +35,13 @@ final readonly class ConfigureProductInventoryConsumption
                 throw ValidationException::withMessages(['components' => 'Si el producto consume insumos, agregá al menos un componente; si no usa inventario, quitá los componentes.']);
             }
             $d ??= ProductInventoryConsumptionDefinition::query()->create(['product_id' => $productId, 'mode' => $mode, 'created_by' => $adminId]);
+            if (! $derived) {
+                // A person is now the author: the formula stops being derived and is never overwritten.
+                DerivedProductConsumption::query()->where('product_id', $productId)->delete();
+            }
             if ($mode === 'no_inventory') {
+                $derived || Event::dispatch(new ProductConsumptionConfigured($productId, $adminId));
+
                 return $d->load('currentVersion.components');
             }
             $versions = $d->versions()->orderBy('id')->lockForUpdate()->get();
@@ -63,6 +72,7 @@ final readonly class ConfigureProductInventoryConsumption
             }
             $v->update(['is_active' => true, 'is_sealed' => true]);
             $d->update(['current_version_id' => $v->id]);
+            $derived || Event::dispatch(new ProductConsumptionConfigured($productId, $adminId));
 
             return $d->fresh()->load('currentVersion.components.item.baseUnit', 'versions.components.unit');
         });

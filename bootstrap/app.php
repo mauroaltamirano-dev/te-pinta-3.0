@@ -7,6 +7,7 @@ use App\Modules\Identity\Http\Middleware\EnsureActiveMembership;
 use App\Modules\Instagram\Console\FailStaleInstagramStoryPublicationsCommand;
 use App\Modules\Instagram\Console\GenerateInstagramStoryPublications;
 use App\Modules\Instagram\Http\Middleware\AuthenticateN8nAutomation;
+use App\Modules\Inventory\Console\SyncHalfPizzaConsumptionCommand;
 use App\Shared\Logging\AssignRequestId;
 use App\Shared\Logging\LogAdminRequest;
 use Illuminate\Foundation\Application;
@@ -43,7 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'n8n.automation' => AuthenticateN8nAutomation::class,
         ]);
     })
-    ->withCommands([CreateAdministrator::class, GenerateInstagramStoryPublications::class, FailStaleInstagramStoryPublicationsCommand::class])
+    ->withCommands([CreateAdministrator::class, GenerateInstagramStoryPublications::class, FailStaleInstagramStoryPublicationsCommand::class, SyncHalfPizzaConsumptionCommand::class])
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

@@ -9,8 +9,10 @@ use App\Modules\Customers\Models\Customer;
 use App\Modules\Customers\Policies\CustomerPolicy;
 use App\Modules\Identity\Enums\Permission;
 use App\Modules\Identity\Models\User;
+use App\Modules\Inventory\Events\ProductConsumptionConfigured;
 use App\Modules\Inventory\Listeners\RecordDeliveredOrderConsumption;
 use App\Modules\Inventory\Listeners\ReverseCancelledOrderConsumption;
+use App\Modules\Inventory\Listeners\SyncDerivedConsumptionOnConfigure;
 use App\Modules\Inventory\Models\InventoryCategory;
 use App\Modules\Inventory\Models\InventoryItem;
 use App\Modules\Inventory\Models\PurchasePresentation;
@@ -98,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(OrderPaymentConfirmed::class, RecordConfirmedOrderPayment::class);
         Event::listen(OrderDelivered::class, RecordDeliveredOrderConsumption::class);
+        Event::listen(ProductConsumptionConfigured::class, SyncDerivedConsumptionOnConfigure::class);
         Event::listen(OrderDeliveryCancelled::class, ReverseCancelledOrderConsumption::class);
         Event::listen(PrintableDocumentIssued::class, StorePrintJob::class);
 

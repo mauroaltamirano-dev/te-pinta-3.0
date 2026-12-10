@@ -41,6 +41,7 @@ The root `Makefile` is the supported interface; it wraps Sail, Composer/npm scri
 | `make e2e` | Full Playwright suite |
 | `make audit` | Composer and npm dependency audits |
 | `make artisan ARGS="…"`, `make npm ARGS="…"`, `make composer ARGS="…"` | Pass-through inside the app container |
+| `inventory:sync-half-pizza-consumption --actor=<id> [--dry-run]` | One-off backfill after deploying the half-pizza consumption derivation: derives half pizzas' consumption from their whole pizza ([INVENTORY.md](INVENTORY.md#order-consumption)). Run by a person with `--dry-run` first; never part of a deploy |
 
 There is intentionally no root target for `down --volumes`, `db:wipe` or development `migrate:fresh`.
 
