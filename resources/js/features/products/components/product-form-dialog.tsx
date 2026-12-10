@@ -39,7 +39,7 @@ interface ProductFormData {
     category_id: string;
     /** Empty: no subcategory. */
     subcategory_id: string;
-    pricing_family: 'empanada' | 'unit';
+    pricing_family: 'empanada' | 'unit' | 'pizza';
     pizza_whole_product_id: string;
     tags: number[];
     unit_price: string;

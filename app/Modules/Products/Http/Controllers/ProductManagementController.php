@@ -38,16 +38,23 @@ final class ProductManagementController
 
         return Inertia::render('admin/products/index', [
             'categories' => Category::query()
-                ->with(['subcategories' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
+                ->with([
+                    'subcategories' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
+                    'enabledTags' => fn ($query) => $query->orderBy('name'),
+                ])
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->get(['id', 'name', 'slug', 'sort_order', 'is_active'])
+                ->get(['id', 'name', 'slug', 'sort_order', 'is_active', 'price_type', 'ingredients_enabled', 'description_enabled'])
                 ->map(fn (Category $category): array => [
                     'id' => $category->id,
                     'name' => $category->name,
                     'slug' => $category->slug,
                     'sort_order' => $category->sort_order,
                     'is_active' => $category->is_active,
+                    'price_type' => $category->price_type->value,
+                    'ingredients_enabled' => $category->ingredients_enabled,
+                    'description_enabled' => $category->description_enabled,
+                    'enabled_tag_ids' => $category->enabledTags->pluck('id')->all(),
                     'subcategories' => $category->subcategories
                         ->map(fn (ProductSubcategory $subcategory): array => $subcategory->only(['id', 'name', 'slug', 'sort_order', 'is_active']))
                         ->all(),

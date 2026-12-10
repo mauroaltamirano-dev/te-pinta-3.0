@@ -13,19 +13,51 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-import type { ProductCategory, ProductSubcategory } from '../types';
+import type {
+    CategoryPriceType,
+    ProductCategory,
+    ProductSubcategory,
+    ProductTag,
+} from '../types';
+
+const PRICE_TYPE_LABELS: Record<CategoryPriceType, string> = {
+    simple: 'Simple (precio por unidad)',
+    empanada: 'Empanada (unidad / media docena / docena)',
+    pizza: 'Pizza (entera y media)',
+};
+
+interface CategoryFormData {
+    name: string;
+    sort_order: string;
+    is_active: boolean;
+    price_type: CategoryPriceType;
+    ingredients_enabled: boolean;
+    description_enabled: boolean;
+    enabled_tags: number[];
+}
+
+type CategoryForm = ReturnType<typeof useForm<CategoryFormData>>;
 
 interface CategoryManagerDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     categories: ProductCategory[];
+    tags: ProductTag[];
 }
 
 export function CategoryManagerDialog({
     open,
     onOpenChange,
     categories,
+    tags,
 }: CategoryManagerDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -46,12 +78,16 @@ export function CategoryManagerDialog({
 
                 <div className="flex flex-col gap-3">
                     {categories.map((category) => (
-                        <CategoryRow key={category.id} category={category} />
+                        <CategoryRow
+                            key={category.id}
+                            category={category}
+                            tags={tags}
+                        />
                     ))}
                 </div>
 
                 <Separator />
-                <CreateCategoryForm />
+                <CreateCategoryForm tags={tags} />
 
                 <DialogFooter>
                     <Button
@@ -67,14 +103,24 @@ export function CategoryManagerDialog({
     );
 }
 
-function CategoryRow({ category }: { category: ProductCategory }) {
+function CategoryRow({
+    category,
+    tags,
+}: {
+    category: ProductCategory;
+    tags: ProductTag[];
+}) {
     const nameId = `category-name-${category.id}`;
     const orderId = `category-order-${category.id}`;
     const activeId = `category-active-${category.id}`;
-    const form = useForm({
+    const form = useForm<CategoryFormData>({
         name: category.name,
         sort_order: category.sort_order.toString(),
         is_active: category.is_active,
+        price_type: category.price_type,
+        ingredients_enabled: category.ingredients_enabled,
+        description_enabled: category.description_enabled,
+        enabled_tags: category.enabled_tag_ids,
     });
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -173,6 +219,11 @@ function CategoryRow({ category }: { category: ProductCategory }) {
                     Actualizar
                 </Button>
             </form>
+            <CapabilityFields
+                idPrefix={`category-${category.id}`}
+                form={form}
+                tags={tags}
+            />
             <SubcategoryList category={category} />
         </section>
     );
@@ -350,11 +401,15 @@ function CreateSubcategoryForm({ category }: { category: ProductCategory }) {
     );
 }
 
-function CreateCategoryForm() {
-    const form = useForm({
+function CreateCategoryForm({ tags }: { tags: ProductTag[] }) {
+    const form = useForm<CategoryFormData>({
         name: '',
         sort_order: '0',
         is_active: true,
+        price_type: 'simple',
+        ingredients_enabled: false,
+        description_enabled: true,
+        enabled_tags: [],
     });
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -453,6 +508,172 @@ function CreateCategoryForm() {
                     Agregar
                 </Button>
             </div>
+            <CapabilityFields idPrefix="new-category" form={form} tags={tags} />
+        </form>
+    );
+}
+
+function CapabilityFields({
+    idPrefix,
+    form,
+    tags,
+}: {
+    idPrefix: string;
+    form: CategoryForm;
+    tags: ProductTag[];
+}) {
+    const priceTypeId = `${idPrefix}-price-type`;
+    const toggleTag = (tagId: number, checked: boolean) => {
+        form.setData(
+            'enabled_tags',
+            checked
+                ? [...form.data.enabled_tags, tagId]
+                : form.data.enabled_tags.filter((id) => id !== tagId),
+        );
+    };
+    const tagError = Object.entries(form.errors).find(([key]) =>
+        key.startsWith('enabled_tags'),
+    )?.[1];
+
+    return (
+        <div className="flex flex-col gap-3 border-l-2 border-admin-border pl-3 sm:ml-1">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,18rem)_auto_auto] sm:items-end">
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor={priceTypeId}>Tipo de precio</Label>
+                    <Select
+                        value={form.data.price_type}
+                        onValueChange={(value) =>
+                            form.setData(
+                                'price_type',
+                                value as CategoryPriceType,
+                            )
+                        }
+                    >
+                        <SelectTrigger id={priceTypeId}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {(
+                                Object.keys(
+                                    PRICE_TYPE_LABELS,
+                                ) as CategoryPriceType[]
+                            ).map((value) => (
+                                <SelectItem key={value} value={value}>
+                                    {PRICE_TYPE_LABELS[value]}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <FieldError
+                        id={`${priceTypeId}-error`}
+                        message={form.errors.price_type}
+                    />
+                </div>
+                <label className="flex h-9 items-center gap-2 text-sm">
+                    <Checkbox
+                        checked={form.data.description_enabled}
+                        onCheckedChange={(checked) =>
+                            form.setData(
+                                'description_enabled',
+                                checked === true,
+                            )
+                        }
+                    />
+                    Descripción
+                </label>
+                <label className="flex h-9 items-center gap-2 text-sm">
+                    <Checkbox
+                        checked={form.data.ingredients_enabled}
+                        onCheckedChange={(checked) =>
+                            form.setData(
+                                'ingredients_enabled',
+                                checked === true,
+                            )
+                        }
+                    />
+                    Ingredientes
+                </label>
+            </div>
+            <fieldset className="flex flex-col gap-2">
+                <legend className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Etiquetas habilitadas
+                </legend>
+                {tags.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                        Todavía no hay etiquetas. Creá una con “Gestionar
+                        etiquetas”.
+                    </p>
+                ) : (
+                    <div className="flex flex-wrap gap-x-4 gap-y-2">
+                        {tags.map((tag) => (
+                            <label
+                                key={tag.id}
+                                className="flex items-center gap-2 text-sm"
+                            >
+                                <Checkbox
+                                    checked={form.data.enabled_tags.includes(
+                                        tag.id,
+                                    )}
+                                    onCheckedChange={(checked) =>
+                                        toggleTag(tag.id, checked === true)
+                                    }
+                                />
+                                {tag.name}
+                            </label>
+                        ))}
+                    </div>
+                )}
+                <FieldError
+                    id={`${idPrefix}-enabled-tags-error`}
+                    message={tagError}
+                />
+                <InlineTagCreator idPrefix={idPrefix} />
+            </fieldset>
+        </div>
+    );
+}
+
+function InlineTagCreator({ idPrefix }: { idPrefix: string }) {
+    const form = useForm({ name: '', slug: '' });
+
+    const submit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        form.post('/admin/product-tags', {
+            preserveScroll: true,
+            onSuccess: () => form.reset(),
+        });
+    };
+
+    return (
+        <form
+            onSubmit={submit}
+            aria-label="Crear etiqueta"
+            className="flex items-start gap-2"
+        >
+            <div className="flex flex-1 flex-col gap-1">
+                <Input
+                    id={`${idPrefix}-new-tag`}
+                    aria-label="Nombre de la nueva etiqueta"
+                    value={form.data.name}
+                    onChange={(event) =>
+                        form.setData('name', event.target.value)
+                    }
+                    placeholder="Nueva etiqueta"
+                    className="h-8"
+                />
+                <FieldError
+                    id={`${idPrefix}-new-tag-error`}
+                    message={form.errors.name}
+                />
+            </div>
+            <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                disabled={form.processing || form.data.name.trim() === ''}
+            >
+                Crear etiqueta
+            </Button>
         </form>
     );
 }

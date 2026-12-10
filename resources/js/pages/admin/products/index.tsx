@@ -361,6 +361,7 @@ export default function Products({
                 open={categoryDialogOpen}
                 onOpenChange={setCategoryDialogOpen}
                 categories={categories}
+                tags={tags}
             />
             <TagManagerDialog
                 open={tagDialogOpen}

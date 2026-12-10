@@ -17,7 +17,12 @@ final class UpdateCategory
             'slug' => $this->uniqueSlug->for('categories', $data->name, $category->id),
             'sort_order' => $data->sortOrder,
             'is_active' => $data->isActive,
+            'price_type' => $data->priceType,
+            'ingredients_enabled' => $data->ingredientsEnabled,
+            'description_enabled' => $data->descriptionEnabled,
         ]);
+
+        $category->enabledTags()->sync($data->enabledTagIds);
 
         return $category->refresh();
     }

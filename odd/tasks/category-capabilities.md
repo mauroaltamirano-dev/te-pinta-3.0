@@ -138,6 +138,17 @@ deduction (deep-pizza pricing/consumption is deferred to Slice 4).
   coverage weakened). The two `ViteManifestNotFoundException` failures seen mid-task were purely
   environmental (worktree had no `public/build`); resolved by running `npm run build` once.
 
+- **L5** (evidence) T4: category capability form. Backend — `CategoryData`, Store/Update
+  category requests (price_type, toggles, enabled_tags optional with simple/true/false defaults),
+  `CreateCategory`/`UpdateCategory` sync `enabledTags`, index controller serializes capabilities
+  + `enabled_tag_ids`. Frontend — `category-manager-dialog.tsx` gains a price-type selector, the
+  ingredients/description toggles, enabled-tag checkboxes and inline tag creation; `types.ts`
+  widened. Tests: `CategoryCapabilityFormTest` (4 tests, 19 assertions, green). pint + phpstan +
+  tsc + prettier clean; my changed JS lints clean. Two pre-existing React-Compiler lint errors in
+  `pages/admin/products/index.tsx:52,57` predate this branch (confirmed by linting HEAD) and are
+  out of scope. A one-line `pricing_family` type widening in `product-form-dialog.tsx` was needed
+  for the build; the full step-by-step form is T5.
+
 - **L2** (user, go-ahead): approved the proposed data model with one scope cut — deep pizza is
   deferred to Slice 4. Slice 2 introduces NO contract changes (no `half` tier, no new
   `pricing_mode`, no half-recipe deduction). Decisions: (1) `pricing_family` stays per product;
