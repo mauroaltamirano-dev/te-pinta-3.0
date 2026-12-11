@@ -66,7 +66,7 @@ final class BuildAdminOrderFormOptions
                     'pricing_family' => $product->pricing_family->value,
                     'pizza_whole_product_id' => $product->pizza_whole_product_id,
                     'image_url' => $product->image_path ? Storage::disk('public')->url($product->image_path) : null,
-                    'category' => ['id' => $category->id, 'name' => $category->name],
+                    'category' => ['id' => $category->id, 'name' => $category->name, 'sort_order' => $category->sort_order],
                     // A filter only, like on the public menu: an inactive subcategory is not offered.
                     'subcategory' => $product->subcategory?->is_active ? [
                         'id' => $product->subcategory->id,
