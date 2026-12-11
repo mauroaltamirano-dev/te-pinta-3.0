@@ -47,8 +47,17 @@ Branch: feat/product-single-page. Worktree: ../tepinta3.0-worktrees/product-sing
 - **T5** Docs (INVENTORY.md read-model seam, ARCHITECTURE.md cross-module read) + run checks. Commit: with T4
   or its own slice.
 
+## Status
+
+All tasks implemented and verified. Commits on feat/product-single-page:
+- `b61a779` feat(inventory): product inventory overview read model (T1, T2) — SalesStockQuery seam, ProductInventoryOverview, INVENTORY.md, odd doc.
+- `d01658a` feat(products): product single page (view + links) (T3, T4, T5) — controller, route, show.tsx, index row link, ProductSinglePageTest, ARCHITECTURE.md.
+
+Slice boundary: the two commits total ~871 authored lines, but ~430 of those are this feature document (verbatim L1). Source diff is small and read-only. If published as PRs, the natural split is commit 1 (Inventory read model) then commit 2 (Products page) as a chained/stacked pair.
+
 ## Log
 
+- **L2** (verification evidence): RED observed first (8 tests 405 — no GET route), then GREEN. Ran via the ephemeral container-copy path (worktree copied into the running `tepinta30-laravel.test-1`, physical vendor copy + `composer dump-autoload`, ephemeral `psp_testing` DB in `tepinta30-pgsql-dev-1`, dropped + removed after): phpunit `tests/Feature/Products/ProductSinglePageTest.php` 8 passed (113 assertions); regression `tests/Feature/Inventory/SalesStockTest.php` 3 passed (no formula drift); phpstan clean on changed PHP; pint --test clean; frontend `tsc --noEmit` clean, eslint clean, prettier --check clean; vite build succeeded (manifest includes show.tsx). Not run: full `make check`/`make e2e` suite and a dedicated e2e spec for the new page (none added for a VIEW+LINKS v1). Risk: none (read-only composition across Products<->Inventory; no write path, no schema, no ledger; alert capacity reuses SalesStockQuery via a shared SQL fragment).
 - **L1** (user request, verbatim):
   You are implementing Slice 3 (single product page: consumption + recipe + real stock + alerts in one place,
   VIEW + links v1) of the Te Pinta 3.0 admin. Worktree: this directory (../tepinta3.0-worktrees/product-single-page),
