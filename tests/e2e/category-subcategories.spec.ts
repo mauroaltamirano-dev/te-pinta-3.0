@@ -49,8 +49,17 @@ test('el catálogo crea subcategorías, asigna un producto y filtra por ellas', 
     await page.getByRole('button', { name: 'Gestionar categorías' }).click();
     const dialog = page.getByRole('dialog', { name: 'Gestionar categorías' });
 
+    // Categories start collapsed; expand Clásicas and open its add form on demand.
+    const clasicas = dialog.getByRole('region', { name: 'Categoría Clásicas' });
+    await clasicas
+        .getByRole('button', { name: 'Clásicas', exact: true })
+        .click();
+    await clasicas
+        .getByRole('button', { name: 'Agregar subcategoría a Clásicas' })
+        .click();
+
     for (const name of ['Saladas', 'Dulces']) {
-        const create = dialog.getByRole('form', {
+        const create = clasicas.getByRole('form', {
             name: 'Agregar subcategoría a Clásicas',
         });
         await create.getByLabel('Nombre de la subcategoría').fill(name);
@@ -58,12 +67,12 @@ test('el catálogo crea subcategorías, asigna un producto y filtra por ellas', 
             .getByRole('button', { name: 'Agregar subcategoría' })
             .click();
         await expect(
-            dialog.getByRole('form', { name: `Subcategoría ${name}` }),
+            clasicas.getByRole('form', { name: `Subcategoría ${name}` }),
         ).toBeVisible();
     }
 
     // The same name is rejected inside one category.
-    const duplicate = dialog.getByRole('form', {
+    const duplicate = clasicas.getByRole('form', {
         name: 'Agregar subcategoría a Clásicas',
     });
     await duplicate.getByLabel('Nombre de la subcategoría').fill('dulces');
@@ -232,19 +241,95 @@ test('an empty inactive category is out of the catalog tabs but can be restored'
 
     await page.getByRole('button', { name: 'Gestionar categorías' }).click();
     const dialog = page.getByRole('dialog', { name: 'Gestionar categorías' });
+
+    // Inactive categories are hidden until "Ver inactivos" is enabled.
+    await expect(
+        dialog.getByRole('region', { name: 'Categoría Especiales retirada' }),
+    ).toHaveCount(0);
+    await dialog.getByRole('checkbox', { name: 'Ver inactivos' }).check();
+
     const editor = dialog.getByRole('region', {
         name: 'Categoría Especiales retirada',
     });
-    await editor.getByRole('checkbox', { name: 'Activa', exact: true }).check();
+    await expect(editor).toBeVisible();
     const saved = page.waitForResponse(
         (response) =>
             response.request().method() === 'PUT' &&
             /\/admin\/settings\/categories\/\d+$/.test(response.url()),
     );
-    await editor
-        .getByRole('button', { name: 'Actualizar', exact: true })
-        .click();
+    await editor.getByRole('button', { name: 'Restaurar' }).click();
     expect((await saved).status()).toBe(303);
     await page.keyboard.press('Escape');
     await expect(category).toBeVisible();
+});
+
+test('el gestor oculta inactivos, permite “Quitar”/“Restaurar” y colapsa', async ({
+    page,
+}) => {
+    tinker(String.raw`
+        $category = App\Modules\Products\Models\Category::where('slug', 'clasicas')->firstOrFail();
+        App\Modules\Products\Models\ProductSubcategory::create(['category_id' => $category->id, 'name' => 'Visible sub', 'slug' => 'visible-sub', 'sort_order' => 1, 'is_active' => true]);
+        App\Modules\Products\Models\ProductSubcategory::create(['category_id' => $category->id, 'name' => 'Oculta sub', 'slug' => 'oculta-sub', 'sort_order' => 2, 'is_active' => false]);
+    `);
+    await logIn(page);
+    await page.goto('/admin/settings/products');
+
+    await page.getByRole('button', { name: 'Gestionar categorías' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Gestionar categorías' });
+    const clasicas = dialog.getByRole('region', { name: 'Categoría Clásicas' });
+
+    // Collapsed by default: the category edit form is hidden.
+    await expect(
+        clasicas.getByRole('textbox', { name: 'Nombre', exact: true }),
+    ).toBeHidden();
+
+    // Expand it: edit form and active subcategory appear.
+    await clasicas
+        .getByRole('button', { name: 'Clásicas', exact: true })
+        .click();
+    await expect(
+        clasicas.getByRole('form', { name: 'Subcategoría Visible sub' }),
+    ).toBeVisible();
+
+    // The inactive subcategory is hidden until "Ver inactivos".
+    await expect(
+        clasicas.getByRole('form', { name: 'Subcategoría Oculta sub' }),
+    ).toBeHidden();
+    await dialog.getByRole('checkbox', { name: 'Ver inactivos' }).check();
+    await expect(
+        clasicas.getByRole('form', { name: 'Subcategoría Oculta sub' }),
+    ).toBeVisible();
+
+    // "Quitar" sets is_active=false through the existing subcategory PUT endpoint.
+    const visibleRow = clasicas.getByRole('form', {
+        name: 'Subcategoría Visible sub',
+    });
+    const quitada = page.waitForResponse(
+        (response) =>
+            response.request().method() === 'PUT' &&
+            /\/admin\/settings\/subcategories\/\d+$/.test(response.url()),
+    );
+    await visibleRow.getByRole('button', { name: 'Quitar' }).click();
+    expect((await quitada).status()).toBe(303);
+    await expect(
+        visibleRow.getByRole('button', { name: 'Restaurar' }),
+    ).toBeVisible();
+
+    // Hiding inactive again removes the quitada row from the default view.
+    await dialog.getByRole('checkbox', { name: 'Ver inactivos' }).uncheck();
+    await expect(
+        clasicas.getByRole('form', { name: 'Subcategoría Visible sub' }),
+    ).toBeHidden();
+
+    // Collapsing the category hides its whole body.
+    await dialog.getByRole('checkbox', { name: 'Ver inactivos' }).check();
+    await expect(
+        clasicas.getByRole('form', { name: 'Subcategoría Oculta sub' }),
+    ).toBeVisible();
+    await clasicas
+        .getByRole('button', { name: 'Clásicas', exact: true })
+        .click();
+    await expect(
+        clasicas.getByRole('form', { name: 'Subcategoría Oculta sub' }),
+    ).toBeHidden();
 });
