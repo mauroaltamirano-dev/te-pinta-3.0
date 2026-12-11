@@ -120,6 +120,12 @@ export function ProductCard({
                     </Button>
                 )}
                 <Link
+                    href={`/admin/settings/products/${product.id}`}
+                    className="text-xs text-admin-text-secondary underline underline-offset-2 hover:text-admin-text-primary"
+                >
+                    Ver detalle
+                </Link>
+                <Link
                     href={`/admin/inventory/product-consumption/${product.id}`}
                     className="text-xs text-admin-text-secondary underline underline-offset-2 hover:text-admin-text-primary"
                 >
