@@ -5,6 +5,7 @@ namespace App\Modules\Products\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * A filter inside one category (for example Empanadas > Clásicas). It never affects prices or sellability.
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 final class ProductSubcategory extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = ['category_id', 'name', 'slug', 'sort_order', 'is_active'];
 
     protected function casts(): array

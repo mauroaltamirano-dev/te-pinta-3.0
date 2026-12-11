@@ -6,6 +6,7 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Products\Enums\PriceTier;
 use App\Modules\Products\Models\Category;
 use App\Modules\Products\Models\Product;
+use App\Modules\Products\Models\ProductSubcategory;
 use App\Modules\Products\Models\RawPriceDiscount;
 use App\Modules\Products\Models\Tag;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -462,7 +463,7 @@ final class ProductManagementTest extends TestCase
             ->once();
     }
 
-    public function test_administrator_can_create_edit_deactivate_and_order_categories_but_not_delete_them(): void
+    public function test_administrator_can_create_edit_deactivate_and_order_categories_but_only_delete_empty_ones(): void
     {
         $admin = User::factory()->administrator()->create();
 
@@ -490,9 +491,67 @@ final class ProductManagementTest extends TestCase
         $this->createProduct($category);
 
         $this->actingAs($admin)
-            ->delete("/admin/settings/categories/{$category->id}")
-            ->assertMethodNotAllowed();
+            ->delete(route('admin.product-categories.destroy', $category))
+            ->assertSessionHasErrors('category');
         $this->assertDatabaseHas('categories', ['id' => $category->id]);
+        $this->assertNull($category->fresh()?->deleted_at);
+    }
+
+    public function test_administrator_can_delete_an_empty_category_and_soft_deletes_its_subcategories(): void
+    {
+        $admin = User::factory()->administrator()->create();
+        $category = $this->createCategory();
+        $subcategory = $this->createSubcategory($category);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.product-categories.destroy', $category))
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHas('success', 'Categoría eliminada.');
+
+        $this->assertSoftDeleted('categories', ['id' => $category->id]);
+        $this->assertSoftDeleted('product_subcategories', ['id' => $subcategory->id]);
+
+        // Gone from every default query, but recoverable (deleted_at set).
+        $this->assertNull(Category::query()->find($category->id));
+        $this->assertNull(ProductSubcategory::query()->find($subcategory->id));
+        $this->assertNotNull(Category::withTrashed()->find($category->id)?->deleted_at);
+        $this->assertNotNull(ProductSubcategory::withTrashed()->find($subcategory->id)?->deleted_at);
+
+        // The deleted category no longer reaches the product administration listing.
+        $this->actingAs($admin)
+            ->get(route('admin.products.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('categories', fn ($categories) => collect($categories)->doesntContain('id', $category->id)));
+    }
+
+    public function test_deleting_a_category_with_products_is_rejected_and_leaves_everything_untouched(): void
+    {
+        $admin = User::factory()->administrator()->create();
+        $category = $this->createCategory();
+        $subcategory = $this->createSubcategory($category);
+        $product = $this->createProduct($category, ['subcategory_id' => $subcategory->id]);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.product-categories.destroy', $category))
+            ->assertSessionHasErrors(['category' => 'No se puede eliminar: la categoría tiene productos. Mové o quitá sus productos primero.']);
+
+        $this->assertNull($category->fresh()?->deleted_at);
+        $this->assertNull($subcategory->fresh()?->deleted_at);
+        $this->assertNull($product->fresh()?->deleted_at);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'category_id' => $category->id]);
+    }
+
+    public function test_non_administrators_and_guests_cannot_delete_a_category(): void
+    {
+        $category = $this->createCategory();
+        $user = User::factory()->create();
+
+        $this->delete(route('admin.product-categories.destroy', $category))
+            ->assertRedirect(route('login'));
+        $this->actingAs($user)
+            ->delete(route('admin.product-categories.destroy', $category))
+            ->assertForbidden();
+
+        $this->assertNull($category->fresh()?->deleted_at);
     }
 
     public function test_guests_cannot_manage_categories(): void
@@ -520,6 +579,18 @@ final class ProductManagementTest extends TestCase
         return Category::query()->create(array_merge([
             'name' => 'Clásicas',
             'slug' => 'clasicas',
+            'sort_order' => 1,
+            'is_active' => true,
+        ], $overrides));
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function createSubcategory(Category $category, array $overrides = []): ProductSubcategory
+    {
+        return ProductSubcategory::query()->create(array_merge([
+            'category_id' => $category->id,
+            'name' => 'Saladas',
+            'slug' => 'saladas',
             'sort_order' => 1,
             'is_active' => true,
         ], $overrides));

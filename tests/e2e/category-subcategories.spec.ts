@@ -120,6 +120,49 @@ test('el catálogo crea subcategorías, asigna un producto y filtra por ellas', 
     await expect(headings).toHaveText(['Salteña']);
 });
 
+test('el catálogo elimina una categoría vacía y bloquea la que tiene productos', async ({
+    page,
+}) => {
+    await logIn(page);
+    await page.goto('/admin/settings/products');
+
+    await page.getByRole('button', { name: 'Gestionar categorías' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Gestionar categorías' });
+
+    // Create an empty category, then delete it (no products → allowed).
+    await dialog.getByRole('button', { name: 'Agregar categoría' }).click();
+    const create = dialog.getByRole('form', { name: 'Agregar categoría' });
+    await create.getByLabel('Nombre').fill('Temporada');
+    await create.getByRole('button', { name: 'Agregar', exact: true }).click();
+
+    const temporada = dialog.getByRole('region', {
+        name: 'Categoría Temporada',
+    });
+    await expect(temporada).toBeVisible();
+
+    page.once('dialog', (confirmation) => confirmation.accept());
+    await temporada
+        .getByRole('button', { name: 'Eliminar categoría Temporada' })
+        .click();
+    await expect(
+        dialog.getByRole('region', { name: 'Categoría Temporada' }),
+    ).toHaveCount(0);
+    await expect(page.getByText('Categoría eliminada.')).toBeVisible();
+
+    // A category with products is blocked with the server message; it stays.
+    const clasicas = dialog.getByRole('region', { name: 'Categoría Clásicas' });
+    page.once('dialog', (confirmation) => confirmation.accept());
+    await clasicas
+        .getByRole('button', { name: 'Eliminar categoría Clásicas' })
+        .click();
+    await expect(
+        page.getByText(
+            'No se puede eliminar: la categoría tiene productos. Mové o quitá sus productos primero.',
+        ),
+    ).toBeVisible();
+    await expect(clasicas).toBeVisible();
+});
+
 test('el menú público filtra por subcategoría dentro de una categoría', async ({
     page,
 }) => {
