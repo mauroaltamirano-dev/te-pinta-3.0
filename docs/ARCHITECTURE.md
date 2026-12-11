@@ -79,6 +79,8 @@ Synchronous application events, registered in `app/Providers/AppServiceProvider.
 
 Orders reads product prices only through `Core\Contracts\ProductPriceProvider` (bound to `Products\Pricing\DatabaseProductPriceProvider`).
 
+The Products product single page (`GET /admin/settings/products/{product}`) composes Inventory read models through one narrow query seam, `Inventory\Queries\ProductInventoryOverview` (which itself reuses `SalesStockQuery`). This is a one-directional read-model dependency (Products → an Inventory query class), not a table coupling: Products never reads Inventory tables or models directly, and the page writes nothing. New Products→Inventory reads go through such a query, never through Inventory internals.
+
 ## Dependency rules
 
 1. Core never depends on a business module.
