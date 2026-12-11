@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { Plus, Search, SlidersHorizontal, Tags } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ProductFeaturedScheduler } from '@/features/marketing/components/product-featured-scheduler';
@@ -49,13 +49,11 @@ export default function Products({
         ) ??
         visibleCategories[0] ??
         null;
-    const categoryProducts = useMemo(
-        () =>
-            products
-                .filter((product) => product.category_id === activeCategory?.id)
-                .sort((left, right) => left.sort_order - right.sort_order),
-        [products, activeCategory],
-    );
+    // The React Compiler memoizes this automatically; a manual useMemo here
+    // could not be preserved (activeCategory is recomputed each render).
+    const categoryProducts = products
+        .filter((product) => product.category_id === activeCategory?.id)
+        .sort((left, right) => left.sort_order - right.sort_order);
     const subcategories = activeCategory?.subcategories ?? [];
     const activeSubcategoryFilter =
         typeof subcategoryFilter === 'number' &&

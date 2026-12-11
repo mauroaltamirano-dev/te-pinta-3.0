@@ -6,6 +6,7 @@ export interface AdjustmentItem {
     default_input_unit_id: number;
     base_unit: InventoryUnit;
     category: { name: string };
+    stock_quantity: string;
 }
 export interface AdjustmentPreview {
     can_confirm: boolean;

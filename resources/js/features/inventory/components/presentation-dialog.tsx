@@ -9,7 +9,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { inventoryUnitName } from '../presentation';
+import { editableDecimal, inventoryUnitName } from '../presentation';
 import type {
     InventoryItem,
     InventoryUnit,
@@ -31,7 +31,7 @@ export function PresentationDialog({
     const form = useForm({
         inventory_item_id: item.id,
         name: presentation?.name ?? '',
-        content_quantity: presentation?.content_quantity ?? '',
+        content_quantity: editableDecimal(presentation?.content_quantity ?? ''),
         content_unit_id: String(
             presentation?.content_unit_id ?? item.default_input_unit_id,
         ),

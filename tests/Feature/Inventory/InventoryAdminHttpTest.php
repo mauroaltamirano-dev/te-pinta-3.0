@@ -341,6 +341,43 @@ final class InventoryAdminHttpTest extends TestCase
             ->assertRedirect($filtered);
     }
 
+    public function test_recipe_and_adjustment_pickers_expose_current_stock(): void
+    {
+        $admin = User::factory()->administrator()->create();
+        $category = $this->category();
+        $item = $this->item($category, [
+            'name' => 'Tapa',
+            'recipe_input_enabled' => true,
+            'production_output_enabled' => true,
+        ]);
+
+        app(RecordInventoryTransaction::class)->execute(new InventoryTransactionData(
+            type: InventoryTransactionType::Adjustment,
+            effectiveDate: CarbonImmutable::parse('2026-09-01'),
+            movements: [new InventoryMovementData($item->id, '60.000000')],
+            sourceType: InventorySourceType::Adjustment,
+            sourceId: 'inventory-http-test-stock',
+            description: 'Initial count',
+        ), $admin->id);
+
+        $this->actingAs($admin)
+            ->get(route('admin.inventory.recipes.create'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/inventory/recipes/create')
+                ->where('items.0.name', 'Tapa')
+                ->where('items.0.stock_quantity', '60.000000')
+                ->where('outputItems.0.stock_quantity', '60.000000'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.inventory.adjustments.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/inventory/adjustments/index')
+                ->where('items.0.name', 'Tapa')
+                ->where('items.0.stock_quantity', '60.000000'));
+    }
+
     /** @param array<string, mixed> $overrides */
     private function category(array $overrides = []): InventoryCategory
     {

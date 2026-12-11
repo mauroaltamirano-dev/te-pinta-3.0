@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { ImageIcon, LoaderCircle, Trash2, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { SearchableSelect } from '@/components/shared/searchable-select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -451,10 +452,18 @@ export function ProductFormDialog({
                                 label="Categoría"
                                 error={form.errors.category_id}
                             >
-                                <Select
+                                <SearchableSelect
+                                    id="product-category"
                                     value={form.data.category_id}
                                     required
-                                    onValueChange={(value) =>
+                                    placeholder="Seleccionar categoría"
+                                    searchPlaceholder="Buscar categoría"
+                                    emptyText="No hay categorías que coincidan"
+                                    options={categories.map((category) => ({
+                                        value: category.id.toString(),
+                                        label: `${category.name}${category.is_active ? '' : ' (inactiva)'}`,
+                                    }))}
+                                    onChange={(value) =>
                                         // A subcategory belongs to one category: changing it clears the choice.
                                         form.setData((data) => ({
                                             ...data,
@@ -465,37 +474,7 @@ export function ProductFormDialog({
                                                     : '',
                                         }))
                                     }
-                                >
-                                    <SelectTrigger
-                                        id="product-category"
-                                        className="w-full"
-                                        aria-invalid={Boolean(
-                                            form.errors.category_id,
-                                        )}
-                                        aria-required="true"
-                                        aria-describedby={
-                                            form.errors.category_id
-                                                ? 'product-category-error'
-                                                : undefined
-                                        }
-                                    >
-                                        <SelectValue placeholder="Seleccionar categoría" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            {categories.map((category) => (
-                                                <SelectItem
-                                                    key={category.id}
-                                                    value={category.id.toString()}
-                                                >
-                                                    {category.name}
-                                                    {!category.is_active &&
-                                                        ' (inactiva)'}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
+                                />
                             </FormField>
 
                             <FormField

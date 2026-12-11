@@ -64,7 +64,12 @@ final class RecipeController
         $versions = $recipe->versions()
             ->where('is_active', $view === 'current')
             ->when($view === 'retired', fn ($query) => $query->where('is_sealed', true))
-            ->with('outputItem.baseUnit', 'outputUnit', 'ingredients.item.baseUnit', 'ingredients.item.category', 'ingredients.unit')
+            ->with([
+                'outputItem' => fn ($query) => $query->withStockQuantity()->with('baseUnit'),
+                'outputUnit',
+                'ingredients.item' => fn ($query) => $query->withStockQuantity()->with('baseUnit', 'category'),
+                'ingredients.unit',
+            ])
             ->latest('version')
             ->paginate(10)
             ->appends(['view' => $view]);
@@ -119,7 +124,7 @@ final class RecipeController
     /** @return array<int, InventoryItem> */
     private function items(string $capability): array
     {
-        return InventoryItem::query()->where('is_active', true)->where('tracks_stock', true)->where($capability, true)->with('baseUnit', 'category')->orderBy('name')->get()->all();
+        return InventoryItem::query()->where('is_active', true)->where('tracks_stock', true)->where($capability, true)->withStockQuantity()->with('baseUnit', 'category')->orderBy('name')->get()->all();
     }
 
     /** @return array<int, InventoryUnit> */

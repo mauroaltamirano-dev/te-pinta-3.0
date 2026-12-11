@@ -14,11 +14,7 @@ final class InventoryStockBalanceQuery
     {
         return InventoryItem::query()
             ->with('category', 'baseUnit', 'defaultInputUnit', 'presentations.contentUnit')
-            ->select('inventory_items.*')
-            ->selectSub(
-                'SELECT COALESCE(SUM(quantity), 0) FROM inventory_stock_movements WHERE inventory_item_id = inventory_items.id',
-                'stock_quantity',
-            )
+            ->withStockQuantity()
             ->when($itemIds !== null, fn ($query) => $query->whereKey($itemIds))
             ->orderBy('name')
             ->get();
