@@ -70,7 +70,7 @@ Added only (no existing row is rewritten): `2026_10_23_000000_create_product_sub
 | `product_subcategories` | Optional filters inside one category (Empanadas > Clásicas): name, slug, order, active flag | `restaurant_id` from the session setting; unique `(id, category_id)`; slug unique per `(restaurant_id, category_id)`; name unique per category ignoring case (`product_subcategories_name_unique`); `sort_order >= 0`; `category_id` is `RESTRICT` and never changes |
 | `products.subcategory_id` | Nullable; existing products start with null | Composite foreign key `products_subcategory_matches_category (subcategory_id, category_id) → product_subcategories (id, category_id)`: a product's subcategory always belongs to its own category; a null subcategory is not checked |
 
-A subcategory is only a filter: pricing, order snapshots, inventory consumption and sellability never read it. Rollback refuses once any subcategory exists.
+A subcategory is only a filter: pricing, order snapshots, inventory consumption and sellability never read it. Rollback refuses once any subcategory exists. Since Slice 2c the model is soft-deleted (`deleted_at`): deleting a product category cascades a soft delete to its subcategories in the same transaction (see [Deletion and restoration](#deletion-and-restoration)).
 
 ## Category capabilities
 
@@ -90,6 +90,8 @@ Added only (no row rewritten beyond a backfill of the new columns): `2026_12_10_
 - `orders` and `customers` use soft deletion (`deleted_at`). There is no force-delete route. Restoring reuses the same row, ID, snapshots and revisions.
 - Deleting a customer never cascades to orders. Restoring a customer re-checks the active-phone uniqueness and rejects the restore on conflict instead of merging.
 - Products, product categories and order add-ons are soft-deleted; historical references remain valid.
+- A product category is deleted (soft delete) only when it has no products: `CategoryManagementController@destroy` (`DELETE /admin/settings/categories/{category}`, `can:catalog.manage`) refuses with a Spanish validation error on the `category` key while any non-soft-deleted product has `category_id = category`. The guard is the real safety boundary: a soft delete is an `UPDATE deleted_at`, so the `products.category_id` `RESTRICT` foreign key never fires (it would only block a hard delete, which the application never performs). Deleting an empty category soft-deletes its subcategories in the same transaction (`DeleteCategory`), so none is left dangling under a removed category; both stay recoverable (`deleted_at`). Deactivating (`is_active=false`, the "Quitar" action) is a separate, non-destructive state.
+- `product_subcategories` is soft-deleted (`deleted_at`, migration `2026_12_17_000000_add_product_subcategories_soft_deletes.php`); it is cascaded only from its category's deletion, never force-deleted.
 - Financial, physical and Marketing history is never deleted; it is reversed, archived (`wallets.archived_at`, Instagram `archived_at`) or disabled (`is_enabled`, `is_active`).
 - Management attachments use a tombstone (`deleted_at`, `deleted_by`, `deletion_reason`); the row and the private file are retained.
 

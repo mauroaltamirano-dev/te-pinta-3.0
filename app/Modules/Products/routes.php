@@ -15,6 +15,7 @@ Route::delete('/settings/products/{product}', [ProductManagementController::clas
 
 Route::post('/settings/categories', [CategoryManagementController::class, 'store'])->middleware('can:catalog.manage')->name('product-categories.store');
 Route::match(['put', 'patch'], '/settings/categories/{category}', [CategoryManagementController::class, 'update'])->middleware('can:catalog.manage')->name('product-categories.update');
+Route::delete('/settings/categories/{category}', [CategoryManagementController::class, 'destroy'])->middleware('can:catalog.manage')->name('product-categories.destroy');
 Route::post('/settings/categories/{category}/subcategories', [ProductSubcategoryManagementController::class, 'store'])->middleware('can:catalog.manage')->name('product-subcategories.store');
 Route::match(['put', 'patch'], '/settings/subcategories/{subcategory}', [ProductSubcategoryManagementController::class, 'update'])->middleware('can:catalog.manage')->name('product-subcategories.update');
 
