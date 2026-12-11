@@ -16,7 +16,7 @@ export interface AdminProductOption {
     name: string;
     description: string | null;
     image_url: string | null;
-    category: { id: number; name: string };
+    category: { id: number; name: string; sort_order: number };
     /** A filter only; null when the product has none or it is inactive. */
     subcategory: { id: number; name: string; sort_order: number } | null;
     pricing_family: 'empanada' | 'unit';

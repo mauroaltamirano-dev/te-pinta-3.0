@@ -87,7 +87,7 @@ final class ProductSubcategoryCatalogTest extends TestCase
             ->get(route('admin.home'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('products.0.id', $carne->id)
-                ->where('products.0.category', ['id' => $this->empanadas->id, 'name' => 'Empanadas'])
+                ->where('products.0.category', ['id' => $this->empanadas->id, 'name' => 'Empanadas', 'sort_order' => 1])
                 ->where('products.0.subcategory', ['id' => $this->classics->id, 'name' => 'Clásicas', 'sort_order' => 1])
                 ->where('products.1.id', $humita->id)
                 ->where('products.1.subcategory', null));

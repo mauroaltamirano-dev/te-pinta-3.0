@@ -626,3 +626,60 @@ test('Pedido rápido después de elegir Envío y volver se cotiza y se crea como
         setDeliveryFee(previousFee);
     }
 });
+
+test('"Todas" agrupa por categoría y las tarjetas suman o restan del borrador compartido', async ({
+    page,
+}) => {
+    await logIn(page);
+
+    // "Todas" (default): one clear header per category, ordered by category sort_order.
+    await expect(
+        page.getByRole('heading', { name: 'Clásicas', level: 3 }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Especiales', level: 3 }),
+    ).toBeVisible();
+    const headerOrder = await page.evaluate(() => {
+        const headers = Array.from(document.querySelectorAll('h3')).map(
+            (node) => node.textContent ?? '',
+        );
+
+        return {
+            clasicas: headers.findIndex((text) => text.includes('Clásicas')),
+            especiales: headers.findIndex((text) =>
+                text.includes('Especiales'),
+            ),
+        };
+    });
+    // Clásicas (sort_order 10) renders before Especiales (sort_order 20).
+    expect(headerOrder.clasicas).toBeGreaterThanOrEqual(0);
+    expect(headerOrder.especiales).toBeGreaterThan(headerOrder.clasicas);
+
+    // Adding from the product card (not the right panel) updates the shared draft.
+    const card = page.getByRole('article').filter({ hasText: 'Salteña' });
+    await card
+        .getByRole('button', {
+            name: 'Agregar 1 unidad de Salteña',
+            exact: true,
+        })
+        .click();
+    await openDraftOnMobile(page);
+    const draft = draftPanel(page);
+    await expect(draft.getByLabel('Cantidad de Salteña: 1')).toBeVisible();
+
+    // The card minus control removes from the same draft, so both stay in sync.
+    if ((page.viewportSize()?.width ?? 0) < 1024) {
+        await page.keyboard.press('Escape');
+    }
+
+    await card
+        .getByRole('button', {
+            name: 'Quitar una unidad de Salteña',
+            exact: true,
+        })
+        .click();
+    await openDraftOnMobile(page);
+    await expect(
+        draftPanel(page).getByLabel('Cantidad de Salteña: 1'),
+    ).toHaveCount(0);
+});
