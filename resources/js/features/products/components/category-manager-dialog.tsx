@@ -1,13 +1,15 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import {
     ChevronRight,
     LoaderCircle,
     Plus,
     RotateCcw,
     SlidersHorizontal,
+    Trash2,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useId, useState } from 'react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -92,7 +94,9 @@ export function CategoryManagerDialog({
                         Las categorías inactivas no se venden ni aparecen en el
                         menú público. Usá “Quitar” para ocultar una categoría o
                         subcategoría sin borrarla; reaparece con “Ver
-                        inactivos”. Las subcategorías solo sirven para filtrar:
+                        inactivos”. Usá “Eliminar” para borrarla junto con sus
+                        subcategorías: solo se puede si la categoría no tiene
+                        productos. Las subcategorías solo sirven para filtrar:
                         no cambian precios ni disponibilidad.
                     </DialogDescription>
                 </DialogHeader>
@@ -179,6 +183,8 @@ function CategoryAccordion({
         enabled_tags: category.enabled_tag_ids,
     });
 
+    const [deleting, setDeleting] = useState(false);
+
     const putWith = (isActive: boolean) => {
         form.transform((data) => ({ ...data, is_active: isActive }));
         form.put(`/admin/settings/categories/${category.id}`, {
@@ -190,6 +196,29 @@ function CategoryAccordion({
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         putWith(category.is_active);
+    };
+
+    const deleteCategory = () => {
+        if (
+            !window.confirm(
+                `¿Eliminar la categoría ${category.name}? Se eliminará junto con sus subcategorías. Solo se puede eliminar si no tiene productos.`,
+            )
+        ) {
+            return;
+        }
+
+        setDeleting(true);
+        router.delete(`/admin/settings/categories/${category.id}`, {
+            preserveScroll: true,
+            onSuccess: () => toast.success('Categoría eliminada.'),
+            onError: (errors) =>
+                toast.error(
+                    Object.values(errors).find(
+                        (value): value is string => typeof value === 'string',
+                    ) ?? 'No se pudo eliminar la categoría.',
+                ),
+            onFinish: () => setDeleting(false),
+        });
     };
 
     const subcategoryCount = category.subcategories.filter(
@@ -232,7 +261,7 @@ function CategoryAccordion({
                             size="sm"
                             variant="outline"
                             onClick={() => putWith(false)}
-                            disabled={form.processing}
+                            disabled={form.processing || deleting}
                         >
                             Quitar
                         </Button>
@@ -242,12 +271,23 @@ function CategoryAccordion({
                             size="sm"
                             variant="outline"
                             onClick={() => putWith(true)}
-                            disabled={form.processing}
+                            disabled={form.processing || deleting}
                         >
                             <RotateCcw data-icon="inline-start" />
                             Restaurar
                         </Button>
                     )}
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        aria-label={`Eliminar categoría ${category.name}`}
+                        onClick={deleteCategory}
+                        disabled={form.processing || deleting}
+                    >
+                        <Trash2 data-icon="inline-start" />
+                        Eliminar
+                    </Button>
                 </div>
                 <CollapsibleContent className="flex flex-col gap-3 px-3 pb-3">
                     <form
