@@ -126,6 +126,19 @@ When it happens: on the first transition of an order to `delivered`, `OrderDeliv
 
 A current formula consuming exactly one counted component per sale shows a direct available count. Other formulas show the minimum whole-unit capacity allowed by their components (using their base-unit quantities); shared ingredients are not reserved or allocated across product cards. Negative stock shows zero available; missing or invalid formulas and explicit no-stock configurations are not interpreted as zero. The Sell catalog refreshes every five seconds while visible and after returning to the tab. It preserves the draft, marks failed refreshes without erasing the last count, and never changes delivery, pricing, or stock-write rules.
 
+`SalesStockQuery` also exposes `executeForProduct(int $productId)`, which returns the same `{kind, units}` capacity using the **same** MIN-over-components formula, but for a single product and regardless of its availability or category state, so the product single page can show capacity even for a hidden product. The restaurant-wide feed and the single-product lookup share one SQL fragment (`COMPONENTS_AND_CAPACITY`) so the formula never drifts.
+
+## Product single page (read model)
+
+The product-centric single page lives in Products (`GET /admin/settings/products/{product}`, `catalog.view`, page `admin/products/show`, linked from each products index row) but reads only physical facts, through one narrow Inventory read model: `Inventory\Queries\ProductInventoryOverview`. Products never touches Inventory tables or models directly. The read model composes, read-only (no writes, no schema):
+
+- the product's consumption definition (configured / mode / `consume` components with their per-sold-unit base quantity, component item and its current base-unit stock);
+- the active recipe version(s) whose output item is one of those consumption components (recipe name, output item and ingredients, each with current stock) — the recipe(s) that produce the product;
+- the sales-stock capacity via `SalesStockQuery::executeForProduct` (reused, not reimplemented);
+- negative-stock alerts: a `negative` alert per component whose balance is already below zero, and, gated on the reused capacity being `0`, an `insufficient` alert per component that cannot cover one sold unit (a sale would drive it negative). Alerts name the item and the page links to the component's inventory item and to stock adjustments.
+
+Stock figures are raw base-unit NUMERIC strings; the page formats them with `editableDecimal`/`formatInventoryQuantity` (no trailing zeros). The page only views and links out; editing consumption, recipes and stock stays in the existing Inventory flows.
+
 ## Current product costing
 
 `/admin/inventory/costing` estimates what a product would cost **today**. It is not historical COGS, profit, cashflow or an order snapshot, and it writes nothing (no movements, consumption, transactions or ledger entries).
