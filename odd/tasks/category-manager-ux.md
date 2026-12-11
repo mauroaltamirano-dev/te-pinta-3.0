@@ -96,6 +96,17 @@ the existing `is_active` flag: no schema, no pricing, no ledger, no backend cont
     backend (you likely won't).
   - Report every check run and skipped and why. Don't push — the orchestrator handles push/PR/deploy.
 
+- **L3** Verification (worktree `category-manager-ux`): `tsc --noEmit` passes with 0 errors
+  (after copying the gitignored Wayfinder-generated `@/routes`, `@/actions`, `@/wayfinder`
+  helpers from the main clone, same base commit; they are not committed). `eslint` and
+  `prettier --check` pass on all changed files. The e2e spec was extended but could NOT be
+  run in this worktree: the only installed PHP PDO driver is `pgsql` (no sqlite/mysql), and
+  this worktree's `.env` has no pgsql password (`fe_sendauth: no password supplied`) and is
+  access-restricted by policy, so the pgsql-only Playwright harness cannot reach a database.
+  No backend touched, so phpunit does not apply. e2e to be run by CI / the maintainer's
+  pgsql-configured environment. Incidental fix: the inline tag creator posted to the
+  non-existent `/admin/product-tags`; repointed to the real `/admin/settings/tags`.
+
 - **L2** Investigation: `is_active` is honored server-side for categories and subcategories
   (`UpdateCategoryRequest`/`UpdateProductSubcategoryRequest` require `is_active`; public catalog and
   tabs filter by it). Tags have NO `is_active` column and the brief forbids schema changes, so
