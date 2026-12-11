@@ -5,6 +5,7 @@ namespace App\Modules\Products\Http\Requests;
 use App\Modules\Products\Enums\ProductPricingFamily;
 use App\Modules\Products\Models\Product;
 use App\Modules\Products\Rules\AssignableSubcategory;
+use App\Modules\Products\Rules\EnabledCategoryTag;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -62,7 +63,7 @@ final class StoreProductRequest extends FormRequest
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
             'subcategory_id' => ['nullable', 'integer', new AssignableSubcategory($this->input('category_id'), null)],
             'tags' => ['sometimes', 'array', 'max:50'],
-            'tags.*' => ['required', 'integer', 'distinct', 'exists:tags,id'],
+            'tags.*' => ['required', 'integer', 'distinct', 'exists:tags,id', new EnabledCategoryTag($this->input('category_id'))],
             'pricing_family' => ['required', Rule::enum(ProductPricingFamily::class)],
             'pizza_whole_product_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             // The empanada unit price is derived from its dozen (EmpanadaUnitPrice) and never accepted from the client.

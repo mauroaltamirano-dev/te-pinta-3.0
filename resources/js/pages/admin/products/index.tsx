@@ -355,12 +355,14 @@ export default function Products({
                         )?.id ?? null
                     }
                     empanadaUnitSurchargePercent={empanadaUnitSurchargePercent}
+                    onManageCategories={() => setCategoryDialogOpen(true)}
                 />
             )}
             <CategoryManagerDialog
                 open={categoryDialogOpen}
                 onOpenChange={setCategoryDialogOpen}
                 categories={categories}
+                tags={tags}
             />
             <TagManagerDialog
                 open={tagDialogOpen}

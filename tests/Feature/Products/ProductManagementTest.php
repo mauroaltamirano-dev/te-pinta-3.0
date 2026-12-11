@@ -73,6 +73,7 @@ final class ProductManagementTest extends TestCase
             'sort_order' => 2,
         ]);
         $vegetarian = Tag::query()->create(['name' => 'Vegetariana', 'slug' => 'vegetariana']);
+        $classic->enabledTags()->attach($vegetarian->id);
 
         $this->actingAs($admin)->post(route('admin.products.store'), $this->validPayload($classic, [
             'name' => 'Caprese',
@@ -183,6 +184,7 @@ final class ProductManagementTest extends TestCase
             'slug' => 'favorita',
         ])->assertRedirect(route('admin.products.index'));
 
+        $category->enabledTags()->attach($tag->id);
         $this->actingAs($admin)->put(route('admin.products.update', $product), $this->validPayload($category, [
             'tags' => [$tag->id],
         ]))->assertRedirect(route('admin.products.index'));

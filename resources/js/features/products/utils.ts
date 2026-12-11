@@ -1,3 +1,5 @@
+import type { CategoryPriceType } from './types';
+
 /**
  * Display preview only; the backend stores the authoritative value
  * (App\\Modules\\Products\\Pricing\\EmpanadaUnitPrice): dozen / 12 × (1 + surcharge%),
@@ -13,6 +15,17 @@ export function empanadaUnitPrice(
         Math.floor((dozenPrice * (100 + surchargePercent) + step / 2) / step) *
         100
     );
+}
+
+/**
+ * The pricing family a new product receives from its category's price type. Slice 2 reuses the
+ * existing pricing paths: simple and pizza both store `unit` (pizza reuses the half-pizza linking),
+ * empanada stores `empanada`. Deep-pizza pricing is deferred to Slice 4.
+ */
+export function pricingFamilyForCategory(
+    priceType: CategoryPriceType,
+): 'unit' | 'empanada' {
+    return priceType === 'empanada' ? 'empanada' : 'unit';
 }
 
 export function isVegetarian(tags: { slug: string }[]): boolean {

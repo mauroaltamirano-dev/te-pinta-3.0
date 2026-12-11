@@ -6,12 +6,18 @@ export interface ProductSubcategory {
     is_active: boolean;
 }
 
+export type CategoryPriceType = 'simple' | 'empanada' | 'pizza';
+
 export interface ProductCategory {
     id: number;
     name: string;
     slug: string;
     sort_order: number;
     is_active: boolean;
+    price_type: CategoryPriceType;
+    ingredients_enabled: boolean;
+    description_enabled: boolean;
+    enabled_tag_ids: number[];
     subcategories: ProductSubcategory[];
 }
 
@@ -32,7 +38,7 @@ export interface Product {
     category_id: number;
     subcategory_id: number | null;
     pizza_whole_product_id: number | null;
-    pricing_family: 'empanada' | 'unit';
+    pricing_family: 'empanada' | 'unit' | 'pizza';
     tags: ProductTag[];
     unit_price: number;
     half_dozen_price: number;
