@@ -106,3 +106,16 @@ safety boundary.
   additive route). No pricing/ledger/product rows touched.
 - **L6** Fix during verification: the empty-delete test's `assertInertia` closure received a
   `Collection`, not `array`; dropped the `array` type hint so the fluent assertion passes.
+- **L7** Committed in two reviewable slices on `feat/delete-categories` (no push): `2eb2384`
+  feat(products): soft-delete empty categories with subcategory cascade (migration, model, action,
+  controller, route, feature tests, docs, this logbook); `7254918` feat(products): add Eliminar action
+  to the category manager (dialog + e2e). 347 authored lines total.
+- **L8** RDD (on): native assess returned risk=high, reviewDue=true (agent escalation item 1). Ran
+  `gentle_review_run` over the committed range (base `6247758…`, committed-only). After a
+  `managed_assets_outdated` stop (resolved with `gentle-ai sync --agent pi`), the run reached START
+  (lineage `review-be5ae6fb2aa72c81`) and forecast 4 reviewer runs (review-risk/resilience/readability/
+  reliability), then BLOCKED: `pi-host-relay-transport-failure` — no model is configured for the
+  `review-risk` routing key (and siblings) in `~/.gentle-shell/gentle-ai/models.json`. This is a
+  user-owned configuration blocker; the native outside-view review could not execute. Functional
+  verification (RED→GREEN phpunit, phpstan, pint, tsc, eslint, prettier) all passed; delivery
+  (push/PR) left to the orchestrator.
