@@ -98,7 +98,7 @@ export default function ProductShow({
     const consumptionHref = `/admin/inventory/product-consumption/${product.id}`;
 
     return (
-        <section className="grid max-w-3xl gap-6 text-admin-text-primary">
+        <section className="grid max-w-3xl gap-6 px-5 py-6 text-admin-text-primary sm:px-7">
             <Head title={`Producto · ${product.name}`} />
 
             <div className="grid gap-2">
