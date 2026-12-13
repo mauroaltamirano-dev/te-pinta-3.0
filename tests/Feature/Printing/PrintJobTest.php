@@ -379,6 +379,35 @@ final class PrintJobTest extends TestCase
         $this->assertSame([false, true], [$claimed[$original->id]['reprint'], $claimed[$reprint->id]['reprint']]);
     }
 
+    public function test_a_counter_order_kitchen_ticket_reprints_from_the_order_detail_with_the_same_frozen_payload(): void
+    {
+        $order = app(CreateOrder::class)->execute($this->counterData(), OrderSource::Pos, $this->cashier->id);
+        $original = PrintJob::query()->where('order_id', $order->id)->where('kind', 'kitchen_ticket')->sole();
+
+        $this->actingAs($this->cashier)->post(route('admin.orders.reprint-kitchen', $order))->assertRedirect();
+
+        $reprint = PrintJob::query()->whereKeyNot($original->id)->where('order_id', $order->id)->sole();
+        $this->assertSame(
+            [$original->payload, $original->id, 'pending', 'kitchen_ticket'],
+            [$reprint->payload, $reprint->reprint_of_id, $reprint->status, $reprint->kind],
+        );
+    }
+
+    public function test_reprinting_a_kitchen_ticket_needs_order_management_and_handles_orders_without_one(): void
+    {
+        // A pending public order has no kitchen ticket yet: a graceful error, not a crash, and nothing queued.
+        $pending = $this->publicOrder('reprint-kitchen-1');
+        $this->assertSame(0, PrintJob::query()->where('order_id', $pending->id)->count());
+        $this->actingAs($this->cashier)->post(route('admin.orders.reprint-kitchen', $pending))->assertSessionHasErrors('order');
+        $this->assertSame(0, PrintJob::query()->count());
+
+        // Without orders.manage the endpoint is forbidden and queues nothing.
+        $counter = app(CreateOrder::class)->execute($this->counterData(), OrderSource::Pos, $this->cashier->id);
+        $kitchen = User::factory()->withRole(Role::Kitchen)->create();
+        $this->actingAs($kitchen)->post(route('admin.orders.reprint-kitchen', $counter))->assertForbidden();
+        $this->assertSame(1, PrintJob::query()->where('order_id', $counter->id)->count());
+    }
+
     public function test_print_job_content_cannot_be_rewritten(): void
     {
         $this->round([$this->coke->id => 1]);

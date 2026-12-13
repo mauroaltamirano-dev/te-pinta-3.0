@@ -38,6 +38,13 @@ kitchen ticket (comanda) from the order detail, next to the existing bill reprin
 
 ## Log
 
+- **L2** — Evidence: T1 shipped in commit `c962349` (slice 1). T2 shipped in slice 2
+  (the commit that holds this entry). Checks: PHPUnit `tests/Feature/Printing` 27/27 and
+  `tests/Feature/Orders` 275/275 pass (ephemeral container-copy path against the `testing`
+  database on `pgsql-dev`); PHPStan no errors; Pint clean; tsc, ESLint, Prettier and the Vite
+  production build all pass. E2E not run: serving this worktree through the Playwright harness
+  was not feasible in the ephemeral container-copy setup; card/dialog wiring is covered by tsc
+  + build and the reprint behaviour by the new feature tests. No push/PR/deploy.
 - **L1** — User request (verbatim): "para los pedidos que hacemos, nos de la opción de
   reimprimir la comanda o la cuenta desde el mismo cuadro, no tener que ir hasta impresión y
   demás. Aparte que en el pedido nos aparece Ver Comprobante como cta para ir a esta vista,

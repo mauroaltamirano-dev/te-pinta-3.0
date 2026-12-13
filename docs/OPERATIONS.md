@@ -147,6 +147,7 @@ Kitchen tickets and bills are stored server-side in `print_jobs` (module `Printi
 | `POST /admin/print-jobs/{id}/release` | A person decides an unconfirmed job did not print; it returns to the queue |
 | `POST /admin/print-jobs/{id}/reprint` | New pending job with the same frozen payload, marked as a reprint |
 | `POST /admin/orders/{order}/bill` | "Imprimir cuenta" in the order detail: queues the bill of a delivery, pickup or counter order (refused for table orders, which print from Mesas, and for cancelled ones) |
+| `POST /admin/orders/{order}/reprint-kitchen` | "Reimprimir comanda" in the order detail: reprints the order's latest kitchen ticket with its frozen payload (refused when the order has no kitchen ticket yet or is cancelled), so staff need not open Impresión |
 
 - One job per business event: the dedupe key is unique per restaurant and the listener inserts with `ON CONFLICT DO NOTHING`, inside the business transaction (a rolled-back round stores no job).
 - A claimed job is never claimed again automatically, so a print whose acknowledgement was lost is not repeated; it appears as unconfirmed until someone confirms or releases it.
