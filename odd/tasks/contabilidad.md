@@ -38,7 +38,12 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
 
 - **T9a** S1-S6 — read-only Contabilidad reporting page composing existing read-models (Orders
   snapshots, Management purchase_lines, Inventory costing). New section + read-models/queries + UI.
-  Route: 9a.
+  Route: 9a. **Done** (see L5).
+  - Commits (`feat/accounting-reports`): `f4b26b0` dashboard sales read model + shared
+    SnapshotProductUnits/BuildSalesEvolution (S2); `e8bf601` Management purchase report (S3);
+    `3c2a0af` Inventory historical COGS report (S4); `04bd70c` Accounting composition + route +
+    controller test (S1/S4/S5/S6); `65b96ae` Contabilidad page + nav + docs (S1/S5/S6).
+  - S7/cierre operario NOT in this slice (T9c).
 - **T9b** S2-S4 — per-product drill-down (one product: its sales history, its purchase history,
   its cost/profit over time), reachable from 9a and ideally linked from the single product page
   (Slice 3). Route: 9b (after 9a).
@@ -47,6 +52,13 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
 
 ## Log
 
+- **L5** T9a delivered read-only (5 reviewable commits above). Verification (all green) via an
+  ephemeral throwaway postgres container (no project secret touched): phpunit 18 passed / 217
+  assertions — the 4 new read-model/controller tests plus `OperationalDashboardTest` regression
+  (fixed query count 7 and exact dashboard shapes unchanged after the shared-logic extraction);
+  phpstan OK; pint OK; tsc OK; eslint OK; prettier OK; `vite build` OK; node nav tests
+  (`admin-navigation`, `management-navigation`) pass. Risk: none (read-only cross-module
+  composition; no writes, schema or ledger). Not pushed — push/PR/deploy left to the user.
 - **L1** User request (verbatim): "Luego deberíamos añadir un cierre operario, para así poder un día
   cortar todas las operaciones hasta el momento y arrancar de cero con la contabilidad, quiero que
   revisemos bien todo lo que es contabilidad porque vamos a necesitarlo ymucho, ver los productos
