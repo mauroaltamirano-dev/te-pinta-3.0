@@ -21,6 +21,7 @@ final class ProductDetailController
 
         return Inertia::render('admin/products/show', [
             'product' => ['id' => $product->id, 'name' => $product->name],
+            'can_view_accounting' => Gate::allows('finance.view'),
             ...$overview->execute($product->id),
         ]);
     }
