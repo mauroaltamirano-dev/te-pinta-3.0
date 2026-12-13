@@ -48,8 +48,11 @@ changes. The data model (`customer_id`, `customer_name_snapshot`) already exists
   submit (`admin-order-details-fields.tsx`, `use-admin-order-draft.ts`). Route: inline. Commit 2.
 - **T3** [S4] Frontend display: `formatOrderCustomer` precedence (name → "Mesa <code>" → neutral)
   and card/detail/dialog alignment. Route: inline. Commit 2.
-- **T4** [S4] Orders e2e extension if feasible + docs update (ORDERS_AND_PRICING.md). Route: inline.
-  Commit 3.
+- **T4** [S4] Orders e2e extension + docs update (ORDERS_AND_PRICING.md). Route: inline. Commit 3.
+  DONE: rewrote `tests/e2e/counter-order.spec.ts` (anonymous counter stays neutral; optional free
+  name is kept), updated `tests/e2e/order-context.spec.ts` labels to "Mostrador", updated
+  ORDERS_AND_PRICING.md (POS dine_in row, Admin order list precedence). Playwright run deferred (see
+  L4).
 
 ## Log
 
@@ -58,6 +61,10 @@ changes. The data model (`customer_id`, `customer_name_snapshot`) already exists
   Risk: item 3 (order creation/validation + orders list/detail consumed elsewhere). No push/deploy/
   prod DB writes.
 - **L2** Decision D1 taken via owner choice ("Solo snapshot").
+- **L4** The Playwright e2e specs were updated for correctness but not executed in this ephemeral
+  container-copy environment: the full browser suite needs the worktree served with its own seeded
+  test database and installed browsers, and the running dev container serves the main checkout, not
+  this worktree. Reported as updated-not-run; backend phpunit and all frontend static checks were run.
 - **L3** T1 evidence: the 3 new CounterOrderTest cases passed immediately (GREEN, no RED possible) —
   `StoreAdminOrderRequest`/`ValidatesOrderCheckout` already accept a nullable `customer.name` and a
   validated `customer_id` for `dine_in`, `ResolveOrderCustomer` links an assigned client and keeps a

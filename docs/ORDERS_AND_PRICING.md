@@ -21,7 +21,7 @@ Code: `app/Modules/Orders/`. Key entry points: `Actions/CreateOrder.php`, `Actio
 | Admin delivery | Existing customer or new name; phone optional | Required | Date and period; past dates allowed (historical entry) | `delivery_fee` setting |
 | Admin pickup | Existing customer or new name; phone optional | Not required | As above | 0 |
 | Admin "Pedido rápido" (`quick: true`) | Prohibited; completed before confirming | Prohibited | Server sets today's business date; period and time prohibited (null) | 0 (always pickup) |
-| POS `dine_in` | Customer, name and phone optional; no profile is created | Prohibited | Date, period and time null | 0 |
+| POS `dine_in` | Optional customer: a free name (kept only as `customer_name_snapshot`, no profile created) and/or an assigned existing client (`customer_id`); an empty customer is a valid anonymous counter order | Prohibited | Date, period and time null | 0 |
 
 Public checkout rejects `dine_in` and the full admin form does not offer it; the admin store accepts it only as a counter order, which it records as `source=pos` (it never accepts a client-supplied `source`). Delivery periods: `midday`, `afternoon`, `night`; `delivery_time` is optional.
 
@@ -237,7 +237,7 @@ Orders builds every printable document in `Support/OrderDocuments.php` and emits
 
 ## Admin order list
 
-The order list labels genuine table orders with the code of their linked dining table, including historical closed sessions, and leaves orders without a table on the customer/channel presentation. Staff with order-management permission can open the existing edit page directly from an open card; closed orders do not gain a direct edit action and retain their existing correction authorization.
+The order list and detail label the recipient by precedence: an explicit customer name or assigned client wins; otherwise a genuine table order shows the code of its linked dining table ("Mesa <code>", including historical closed sessions), and a counter/salón order without a name shows a neutral "Mostrador" (never "sin cliente asociado"). The label is presentational and derived from the linked dining table; it never fabricates a stored customer. Staff with order-management permission can open the existing edit page directly from an open card; closed orders do not gain a direct edit action and retain their existing correction authorization.
 
 ## Admin quick order
 
