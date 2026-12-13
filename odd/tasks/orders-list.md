@@ -34,15 +34,13 @@ list ordering so recent activity is on top.
 
 ## Tasks
 
-- **T1** (S1,S2) RED+GREEN: default order returns most-recent-activity first (new counter
-  order ranks above an old same-day table); existing selectable sorts still work. Controller
-  query + validation. Route: inline. Commit: fix(orders).
+- **T1** (S1,S2) RED+GREEN: default order returns most-recent-activity first; existing
+  selectable sorts still work. Controller query + validation. Done — commit `fe56228`.
 - **T2** (S3,S4,S5,S6) RED+GREEN: delivery-type filter returns only the requested kinds,
-  defaults to non-table, and combines with status + search. Controller query + validation.
-  Route: inline. Commit: feat(orders).
+  defaults to non-table, combines with status + search. Done — commit `fe56228`.
 - **T3** (S3,S4) Frontend: delivery-type toggle chips (Mostrador/Retiro/Envío/Mesa),
-  URL-shareable, default sort `recent`. tsc/eslint/prettier. Commit: feat(orders).
-- **T4** Docs: update `docs/ORDERS_AND_PRICING.md` "Admin order list". Commit: docs(orders).
+  URL-shareable, default sort `recent`. Done — commit `d0c10a7`.
+- **T4** Docs: update `docs/ORDERS_AND_PRICING.md` "Admin order list". Done — commit `70a19f3`.
 
 ## Log
 
@@ -93,6 +91,16 @@ list ordering so recent activity is on top.
   - Run focused phpunit + phpstan + pint via the ephemeral container-copy path. Frontend tsc/eslint/
     prettier. IMPORTANT: if you change any backend resource/view-model shape, run phpunit (exact-shape
     assertions may need updating). Report every check run and skipped and why. Don't push.
+
+- **L3** Delivered. Commits on `feat/orders-list`: `fe56228` (backend: default `recent`
+  ordering + delivery-type filter, RED→GREEN `OrderListFilteringTest`), `d0c10a7`
+  (frontend chips + default sort), `70a19f3` (docs). Checks via the ephemeral
+  container-copy path (worktree copied into the test container, `orders_list_testing`
+  DB in the dev pg, real `vendor` + `composer dump-autoload` so `App\` resolves to the
+  copy): `OrderListFilteringTest` 4/4 green; full `tests/Feature/Orders` 272/272 green
+  (no exact-shape regression from the added `filters.types`); PHPStan OK and Pint OK on
+  the changed PHP; frontend `tsc --noEmit` 0 errors, ESLint clean, Prettier clean on the
+  changed TS/TSX. Not run: `make e2e` (no spec covers this flow); no push.
 
 - **L2** Diagnosis confirmed from code: default `$sort = $filters['sort'] ?? 'delivery_date'`,
   `orderBy('delivery_date', 'desc')`. In PostgreSQL `DESC` is `NULLS FIRST`, so `dine_in`
