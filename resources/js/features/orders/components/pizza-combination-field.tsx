@@ -1,10 +1,9 @@
-import { useId, useState } from 'react';
+import { Pizza, Plus, Trash2 } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { SearchableSelect } from '@/components/shared/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import type { AdminOrderDraft } from '../hooks/use-admin-order-draft';
-
-const selectClass =
-    'h-9 rounded-md border border-input bg-background px-2 text-sm';
 
 export function PizzaCombinationField({
     options,
@@ -17,70 +16,99 @@ export function PizzaCombinationField({
     const [first, setFirst] = useState('');
     const [second, setSecond] = useState('');
 
+    const selectOptions = useMemo(
+        () =>
+            options.map((product) => ({
+                value: String(product.id),
+                label: product.name,
+                description: product.category.name,
+            })),
+        [options],
+    );
+
+    const firstOptions = useMemo(
+        () =>
+            selectOptions.map((option) => ({
+                ...option,
+                disabled: option.value === second,
+            })),
+        [selectOptions, second],
+    );
+
+    const secondOptions = useMemo(
+        () =>
+            selectOptions.map((option) => ({
+                ...option,
+                disabled: option.value === first,
+            })),
+        [selectOptions, first],
+    );
+
     if (options.length < 2 && pairs.length === 0) {
         return null;
     }
 
+    const canAdd = Boolean(first) && Boolean(second) && first !== second;
+
     return (
-        <fieldset className="my-3 grid gap-2 rounded-lg border border-border p-3">
-            <legend className="px-1 text-sm font-medium">
-                Pizza combinada
-            </legend>
+        <section className="my-3 grid gap-3 rounded-xl border border-admin-border bg-admin-surface p-4">
+            <header className="flex items-center gap-2">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-admin-selection text-admin-accent-text">
+                    <Pizza className="size-4" />
+                </span>
+                <div>
+                    <h3 className="text-sm font-semibold text-admin-text-primary">
+                        Pizza combinada
+                    </h3>
+                    <p className="text-xs text-admin-text-secondary">
+                        Elegí dos mitades. Se cobra el 50% del precio entero de
+                        cada sabor.
+                    </p>
+                </div>
+            </header>
+
             {options.length >= 2 && (
                 <>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                    <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
+                        <div className="grid gap-1.5">
                             <Label htmlFor={`${id}-first`}>Primera media</Label>
-                            <select
+                            <SearchableSelect
                                 id={`${id}-first`}
-                                className={selectClass}
+                                aria-label="Primera media"
                                 value={first}
-                                onChange={(event) =>
-                                    setFirst(event.target.value)
-                                }
-                            >
-                                <option value="">Elegir un sabor</option>
-                                {options.map((product) => (
-                                    <option
-                                        key={product.id}
-                                        value={product.id}
-                                        disabled={String(product.id) === second}
-                                    >
-                                        {product.name}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setFirst}
+                                options={firstOptions}
+                                placeholder="Elegir un sabor"
+                                searchPlaceholder="Buscar sabor…"
+                                emptyText="Sin sabores"
+                            />
                         </div>
-                        <div className="grid gap-2">
+                        <span
+                            aria-hidden="true"
+                            className="hidden pb-2.5 text-admin-text-tertiary sm:block"
+                        >
+                            <Plus className="size-4" />
+                        </span>
+                        <div className="grid gap-1.5">
                             <Label htmlFor={`${id}-second`}>
                                 Segunda media
                             </Label>
-                            <select
+                            <SearchableSelect
                                 id={`${id}-second`}
-                                className={selectClass}
+                                aria-label="Segunda media"
                                 value={second}
-                                onChange={(event) =>
-                                    setSecond(event.target.value)
-                                }
-                            >
-                                <option value="">Elegir un sabor</option>
-                                {options.map((product) => (
-                                    <option
-                                        key={product.id}
-                                        value={product.id}
-                                        disabled={String(product.id) === first}
-                                    >
-                                        {product.name}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setSecond}
+                                options={secondOptions}
+                                placeholder="Elegir un sabor"
+                                searchPlaceholder="Buscar sabor…"
+                                emptyText="Sin sabores"
+                            />
                         </div>
                     </div>
                     <Button
                         type="button"
                         variant="outline"
-                        size="sm"
-                        disabled={!first || !second || first === second}
+                        disabled={!canAdd}
                         onClick={() => {
                             if (add(Number(first), Number(second))) {
                                 setFirst('');
@@ -88,37 +116,43 @@ export function PizzaCombinationField({
                             }
                         }}
                     >
+                        <Plus className="size-4" />
                         Agregar pizza combinada
                     </Button>
-                    <p className="text-xs text-muted-foreground">
-                        Se cobra el 50% del precio entero de cada sabor.
-                    </p>
                 </>
             )}
+
             {pairs.length > 0 && (
-                <ul className="grid gap-1 text-sm">
+                <ul className="grid gap-2">
                     {pairs.map((pair, index) => (
                         <li
                             key={`${pair.first_product_id}-${pair.second_product_id}`}
-                            className="flex items-center justify-between gap-2"
+                            className="flex items-center justify-between gap-3 rounded-lg bg-admin-surface-raised p-3 text-sm"
                         >
-                            <span>
-                                {pair.quantity} ×{' '}
-                                {labelFor(pair.first_product_id)} +{' '}
+                            <span className="min-w-0">
+                                <span className="font-medium tabular-nums">
+                                    {pair.quantity} ×
+                                </span>{' '}
+                                {labelFor(pair.first_product_id)}
+                                <span className="text-admin-text-tertiary">
+                                    {' + '}
+                                </span>
                                 {labelFor(pair.second_product_id)}
                             </span>
                             <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
+                                aria-label="Quitar pizza combinada"
                                 onClick={() => remove(index)}
+                                className="size-8 shrink-0 text-admin-accent-text"
                             >
-                                Quitar pizza combinada
+                                <Trash2 className="size-4" />
                             </Button>
                         </li>
                     ))}
                 </ul>
             )}
-        </fieldset>
+        </section>
     );
 }

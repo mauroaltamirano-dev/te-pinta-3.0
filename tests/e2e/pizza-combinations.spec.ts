@@ -31,12 +31,10 @@ test('staff adds one explicitly paired pizza at half of each whole price', async
         .click();
     await expect(page).toHaveURL(/\/admin$/);
     await page.goto('/admin/orders/create');
-    await page
-        .getByLabel('Primera media')
-        .selectOption({ label: 'Media muzza' });
-    await page
-        .getByLabel('Segunda media')
-        .selectOption({ label: 'Media especial' });
+    await page.getByLabel('Primera media').click();
+    await page.getByRole('option', { name: 'Media muzza' }).click();
+    await page.getByLabel('Segunda media').click();
+    await page.getByRole('option', { name: 'Media especial' }).click();
     await page.getByRole('button', { name: 'Agregar pizza combinada' }).click();
     await expect(
         page.getByText('1 × Pizza combinada', { exact: true }),

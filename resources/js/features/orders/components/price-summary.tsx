@@ -112,14 +112,14 @@ export function PriceSummary({
                         </span>
                     </div>
                 ))}
-                <dl className="grid gap-2 border-t pt-4 text-sm">
+                <dl className="grid gap-2 border-t pt-4 text-sm text-muted-foreground">
                     <div className="flex justify-between">
                         <dt>
                             {quote.products_cooked_subtotal !== undefined
                                 ? 'Productos cocinados'
                                 : 'Productos'}
                         </dt>
-                        <dd>
+                        <dd className="text-foreground tabular-nums">
                             {formatMoney(
                                 quote.products_cooked_subtotal ??
                                     quote.products_subtotal ??
@@ -131,12 +131,14 @@ export function PriceSummary({
                     {(quote.raw_discount ?? 0) > 0 && (
                         <div className="flex justify-between text-success">
                             <dt>Descuento por preparación en crudo</dt>
-                            <dd>−{formatMoney(quote.raw_discount ?? 0)}</dd>
+                            <dd className="tabular-nums">
+                                −{formatMoney(quote.raw_discount ?? 0)}
+                            </dd>
                         </div>
                     )}
                     <div className="flex justify-between">
                         <dt>Adicionales</dt>
-                        <dd>
+                        <dd className="text-foreground tabular-nums">
                             {formatMoney(
                                 quote.addons_subtotal ??
                                     quote.toppings_subtotal ??
@@ -147,9 +149,9 @@ export function PriceSummary({
                     {quote.discount_type !== null &&
                         quote.discount_type !== undefined &&
                         quote.discountable_subtotal !== undefined && (
-                            <div className="flex justify-between border-t pt-2 font-medium">
+                            <div className="flex justify-between border-t pt-2 font-medium text-foreground">
                                 <dt>Subtotal descontable</dt>
-                                <dd>
+                                <dd className="tabular-nums">
                                     {formatMoney(quote.discountable_subtotal)}
                                 </dd>
                             </div>
@@ -157,18 +159,22 @@ export function PriceSummary({
                     {(quote.discount_amount ?? 0) > 0 && (
                         <div className="flex justify-between text-success">
                             <dt>Descuento</dt>
-                            <dd>−{formatMoney(quote.discount_amount ?? 0)}</dd>
+                            <dd className="tabular-nums">
+                                −{formatMoney(quote.discount_amount ?? 0)}
+                            </dd>
                         </div>
                     )}
                     <div className="flex justify-between">
                         <dt>Envío</dt>
-                        <dd>{formatMoney(quote.shipping_fee ?? 0)}</dd>
+                        <dd className="text-foreground tabular-nums">
+                            {formatMoney(quote.shipping_fee ?? 0)}
+                        </dd>
                     </div>
                     {(quote.savings ?? quote.combined_dozen_savings ?? 0) >
                         0 && (
                         <div className="flex justify-between text-success">
                             <dt>Ahorro por docena combinada</dt>
-                            <dd>
+                            <dd className="tabular-nums">
                                 {formatMoney(
                                     quote.savings ??
                                         quote.combined_dozen_savings ??
@@ -180,7 +186,10 @@ export function PriceSummary({
                     {(quote.rounding_adjustment ?? 0) !== 0 && (
                         <div className="flex justify-between">
                             <dt>Redondeo</dt>
-                            <dd data-testid="order-rounding">
+                            <dd
+                                data-testid="order-rounding"
+                                className="text-foreground tabular-nums"
+                            >
                                 {(quote.rounding_adjustment ?? 0) > 0
                                     ? '+'
                                     : '−'}
@@ -190,9 +199,13 @@ export function PriceSummary({
                             </dd>
                         </div>
                     )}
-                    <div className="flex justify-between border-t pt-3 text-lg font-bold">
-                        <dt>Total</dt>
-                        <dd data-testid="order-total" aria-live="polite">
+                    <div className="mt-1 flex items-baseline justify-between border-t pt-3 text-foreground">
+                        <dt className="text-base font-semibold">Total</dt>
+                        <dd
+                            data-testid="order-total"
+                            aria-live="polite"
+                            className="text-xl font-bold tabular-nums"
+                        >
                             {formatMoney(quote.total)}
                         </dd>
                     </div>
