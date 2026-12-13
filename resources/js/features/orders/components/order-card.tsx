@@ -31,9 +31,7 @@ export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
         permissions.includes('orders.manage') &&
         order.status !== 'delivered' &&
         order.status !== 'cancelled';
-    const recipient = order.table_code
-        ? `Mesa ${order.table_code}`
-        : formatOrderCustomer(order);
+    const recipient = formatOrderCustomer(order);
     const deliveryMoment = order.delivery_time
         ? order.delivery_time.slice(0, 5)
         : formatDeliveryPeriod(order.delivery_period);

@@ -65,12 +65,16 @@ export const pricingModeLabels: Record<string, string> = {
 export const orderStatuses = Object.keys(orderStatusLabels) as OrderStatus[];
 
 export function formatOrderCustomer(order: AdminOrder): string {
+    // An explicit name or client wins; otherwise a table order shows its table
+    // identity and a counter order a neutral label, never "sin cliente asociado".
     return (
         order.customer_name ??
         order.customer?.name ??
-        (order.delivery_type === 'dine_in'
-            ? 'Salón · sin cliente asociado'
-            : 'Sin cliente asociado')
+        (order.table_code
+            ? `Mesa ${order.table_code}`
+            : order.delivery_type === 'dine_in'
+              ? 'Mostrador'
+              : 'Sin cliente asociado')
     );
 }
 

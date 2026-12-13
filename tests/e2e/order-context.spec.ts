@@ -49,12 +49,11 @@ test('existing admin surfaces handle an immediate dine-in order without a custom
     await expect(page).toHaveURL(/\/admin$/);
     await page.goto(`/admin/orders?search=${orderId}`);
     const card = page.getByTestId('order-card');
-    await expect(card).toContainText('Salón · sin cliente asociado');
+    await expect(card).toContainText('Mostrador');
+    await expect(card).not.toContainText('sin cliente asociado');
     await expect(card.locator('a[href^="/admin/customers/"]')).toHaveCount(0);
     await page.goto(`/admin/orders/${orderId}`);
-    await expect(
-        page.getByText('Salón · sin cliente asociado', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText('Mostrador', { exact: true })).toBeVisible();
     await expect(page.locator('a[href^="/admin/customers/"]')).toHaveCount(0);
     await page.goto(`/admin/orders/${orderId}/edit`);
     await expect(
