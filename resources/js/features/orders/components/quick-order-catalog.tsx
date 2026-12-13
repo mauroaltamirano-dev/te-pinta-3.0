@@ -1,16 +1,17 @@
 import { ImageIcon, Minus } from 'lucide-react';
-import { useState } from 'react';
 import { AdminModuleNavigation } from '@/components/shared/admin-module-navigation';
-import {
-    filterBySubcategory,
-    subcategoriesOf,
-} from '@/features/products/subcategory-filter';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { AdminProductOption } from '../admin-order-types';
 import type { AdminOrderDraft } from '../hooks/use-admin-order-draft';
 import type { SalesStock } from '../hooks/use-sales-stock';
 import { useSalesStock } from '../hooks/use-sales-stock';
+import { useProductCategoryGrid } from '../use-product-category-grid';
+import {
+    CategoryFilterTabs,
+    CategoryGroupHeading,
+    SubcategoryFilterPills,
+} from './category-filter';
 
 // Denser grid shared by the flat (single category) and grouped ("Todas") layouts.
 const productGridClassName =
@@ -26,67 +27,8 @@ export function QuickOrderCatalog({
     today: string;
 }) {
     const { stockByProduct, stale } = useSalesStock();
-    // The React Compiler memoizes this automatically; a manual useMemo here
-    // could not be preserved.
-    const categories = Array.from(
-        new Map(
-            products.map((product) => [product.category.id, product.category]),
-        ).values(),
-    ).sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
-    const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
-    const [activeSubcategory, setActiveSubcategory] = useState<number | 'all'>(
-        'all',
-    );
-    const categoryProducts =
-        activeCategory === 'all'
-            ? products
-            : products.filter(
-                  (product) => product.category.id === activeCategory,
-              );
-    // Subcategories only narrow one category; "Todas" (every category) offers none.
-    const subcategories =
-        activeCategory === 'all'
-            ? []
-            : subcategoriesOf(categoryProducts, subcategoryOption);
-    const visibleProducts = filterBySubcategory(
-        categoryProducts,
-        subcategoryOption,
-        activeSubcategory,
-    );
-    // In "Todas", group by category and order the groups by category sort_order;
-    // products keep their incoming order (product sort_order) within each group.
-    const groupedProducts =
-        activeCategory === 'all'
-            ? Array.from(
-                  products
-                      .reduce((groups, product) => {
-                          const existing = groups.get(product.category.id);
-
-                          if (existing) {
-                              existing.push(product);
-                          } else {
-                              groups.set(product.category.id, [product]);
-                          }
-
-                          return groups;
-                      }, new Map<number, AdminProductOption[]>())
-                      .values(),
-              )
-                  .map((list) => ({
-                      category: list[0].category,
-                      products: list,
-                  }))
-                  .sort(
-                      (a, b) =>
-                          a.category.sort_order - b.category.sort_order ||
-                          a.category.id - b.category.id,
-                  )
-            : [];
-
-    const selectCategory = (category: number | 'all') => {
-        setActiveCategory(category);
-        setActiveSubcategory('all');
-    };
+    const grid = useProductCategoryGrid(products);
+    const visibleProducts = grid.visibleProducts;
 
     return (
         <section className="min-w-0 px-3 py-4 sm:p-6 lg:h-screen lg:overflow-y-auto">
@@ -105,63 +47,17 @@ export function QuickOrderCatalog({
                 <h1 className="mt-1 text-2xl font-semibold">Nuevo pedido</h1>
             </header>
 
-            <nav
-                aria-label="Categorías de productos"
-                className="mb-5 flex gap-5 overflow-x-auto border-b border-admin-border sm:mb-6 sm:gap-6"
-            >
-                <button
-                    type="button"
-                    aria-pressed={activeCategory === 'all'}
-                    onClick={() => selectCategory('all')}
-                    className={`shrink-0 border-b-2 px-0.5 pb-3 text-sm font-medium ${
-                        activeCategory === 'all'
-                            ? 'border-admin-accent text-admin-accent-text'
-                            : 'border-transparent text-admin-text-secondary'
-                    }`}
-                >
-                    Todas
-                </button>
-                {categories.map((category) => (
-                    <button
-                        key={category.id}
-                        type="button"
-                        aria-pressed={activeCategory === category.id}
-                        onClick={() => selectCategory(category.id)}
-                        className={`shrink-0 border-b-2 px-0.5 pb-3 text-sm font-medium ${
-                            activeCategory === category.id
-                                ? 'border-admin-accent text-admin-accent-text'
-                                : 'border-transparent text-admin-text-secondary'
-                        }`}
-                    >
-                        {category.name}
-                    </button>
-                ))}
-            </nav>
+            <CategoryFilterTabs
+                categories={grid.categories}
+                activeCategory={grid.activeCategory}
+                onSelect={grid.selectCategory}
+            />
 
-            {subcategories.length > 0 && (
-                <div
-                    role="group"
-                    aria-label="Subcategorías"
-                    className="-mt-2 mb-5 flex gap-2 overflow-x-auto pb-1 sm:-mt-3 sm:mb-6"
-                >
-                    {[
-                        { key: 'all' as const, name: 'Todas' },
-                        ...subcategories,
-                    ].map((subcategory) => (
-                        <button
-                            key={subcategory.key}
-                            type="button"
-                            aria-pressed={activeSubcategory === subcategory.key}
-                            onClick={() =>
-                                setActiveSubcategory(subcategory.key)
-                            }
-                            className="h-9 shrink-0 rounded-full border border-admin-border px-3.5 text-sm font-medium text-admin-text-secondary transition-colors aria-[pressed=true]:border-admin-accent aria-[pressed=true]:bg-admin-accent aria-[pressed=true]:text-admin-on-accent"
-                        >
-                            {subcategory.name}
-                        </button>
-                    ))}
-                </div>
-            )}
+            <SubcategoryFilterPills
+                subcategories={grid.subcategories}
+                activeSubcategory={grid.activeSubcategory}
+                onSelect={grid.setActiveSubcategory}
+            />
 
             <div className="mb-5 flex items-end justify-between gap-3 sm:mb-6 sm:gap-4">
                 <div>
@@ -191,16 +87,14 @@ export function QuickOrderCatalog({
                 <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-admin-border text-center text-admin-text-secondary">
                     No hay productos disponibles para vender.
                 </div>
-            ) : activeCategory === 'all' ? (
+            ) : grid.isGrouped ? (
                 <div className="space-y-6 sm:space-y-8">
-                    {groupedProducts.map((group) => (
+                    {grid.groupedProducts.map((group) => (
                         <section key={group.category.id}>
-                            <h3 className="mb-3 border-b border-admin-border pb-2 text-sm font-semibold text-admin-text-secondary">
-                                {group.category.name}
-                                <span className="ml-2 font-normal text-admin-text-tertiary tabular-nums">
-                                    {group.products.length}
-                                </span>
-                            </h3>
+                            <CategoryGroupHeading
+                                name={group.category.name}
+                                count={group.products.length}
+                            />
                             <div className={productGridClassName}>
                                 {group.products.map((product) => (
                                     <ProductCard
@@ -328,15 +222,6 @@ function ProductCard({
                 ))}
             </div>
         </article>
-    );
-}
-
-function subcategoryOption(product: AdminProductOption) {
-    return (
-        product.subcategory && {
-            ...product.subcategory,
-            key: product.subcategory.id,
-        }
     );
 }
 
