@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Orders;
 
+use App\Modules\Customers\Models\Customer;
 use App\Modules\Identity\Enums\Role;
 use App\Modules\Identity\Models\User;
 use App\Modules\Orders\Enums\DeliveryType;
@@ -12,6 +13,7 @@ use App\Modules\Printing\Models\PrintJob;
 use App\Modules\Products\Models\Category;
 use App\Modules\Products\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /** "Consumo en el local / mostrador": a quick order without customer data that prints a kitchen ticket. */
@@ -53,6 +55,52 @@ final class CounterOrderTest extends TestCase
         $this->actingAs($this->cashier)->postJson(route('admin.orders.store'), [
             ...$this->payload(), 'delivery_period' => 'night', 'delivery_date' => now()->toDateString(), 'delivery_address' => 'Calle 1',
         ])->assertUnprocessable()->assertJsonValidationErrors(['delivery_period', 'delivery_date', 'delivery_address']);
+
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_a_counter_order_stores_an_optional_free_customer_name_snapshot(): void
+    {
+        $response = $this->actingAs($this->cashier)->postJson(route('admin.orders.store'), [
+            ...$this->payload(), 'customer' => ['name' => 'Juana'],
+        ])->assertCreated();
+
+        $order = Order::query()->where('public_id', $response->json('data.order_id'))->sole();
+        // Free name stays a snapshot: no customer profile is created at the counter.
+        $this->assertSame([null, 'Juana'], [$order->customer_id, $order->customer_name_snapshot]);
+        $this->assertSame(0, Customer::query()->count());
+
+        $admin = User::factory()->withRole(Role::Owner)->create();
+        $this->actingAs($admin)->get(route('admin.orders.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('orders.data.0.customer_name', 'Juana')
+                ->where('orders.data.0.customer', null));
+    }
+
+    public function test_a_counter_order_links_an_assigned_existing_client(): void
+    {
+        $client = Customer::query()->create(['name' => 'Cliente fiel']);
+
+        $response = $this->actingAs($this->cashier)->postJson(route('admin.orders.store'), [
+            ...$this->payload(), 'customer_id' => $client->id,
+        ])->assertCreated();
+
+        $order = Order::query()->where('public_id', $response->json('data.order_id'))->sole();
+        $this->assertSame([$client->id, 'Cliente fiel'], [$order->customer_id, $order->customer_name_snapshot]);
+
+        $admin = User::factory()->withRole(Role::Owner)->create();
+        $this->actingAs($admin)->get(route('admin.orders.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('orders.data.0.customer_name', 'Cliente fiel')
+                ->where('orders.data.0.customer.id', $client->id)
+                ->where('orders.data.0.customer.name', 'Cliente fiel'));
+    }
+
+    public function test_a_counter_order_rejects_an_unknown_customer_id_and_stores_nothing(): void
+    {
+        $this->actingAs($this->cashier)->postJson(route('admin.orders.store'), [
+            ...$this->payload(), 'customer_id' => 999999,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['customer_id']);
 
         $this->assertSame(0, Order::query()->count());
     }
