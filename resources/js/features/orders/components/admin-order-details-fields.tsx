@@ -50,6 +50,7 @@ export function AdminOrderDetailsFields({
     allowCounter?: boolean;
 }) {
     const { form } = draft;
+    const isCounter = allowCounter && form.data.delivery_type === 'dine_in';
     const deliveryPeriodError = showDeliveryPeriodFeedback
         ? form.errors.delivery_period
         : undefined;
@@ -75,120 +76,129 @@ export function AdminOrderDetailsFields({
     return (
         <div className="grid gap-6 lg:grid-cols-2">
             <div className="grid content-start gap-5">
-                {/* A counter order carries no customer data. */}
-                {!(allowCounter && form.data.delivery_type === 'dine_in') && (
-                    <section className="grid gap-3">
-                        <h3 className="font-semibold">Cliente</h3>
-                        <Field
-                            id="customer-search"
-                            label="Buscar cliente"
-                            value={customerSearch}
-                            onChange={setCustomerSearch}
-                            placeholder="Nombre o teléfono"
-                        />
-                        {customerSearch.trim() && (
-                            <div className="grid gap-2">
-                                <p className="sr-only" role="status">
-                                    {filteredCustomers.length === 1
-                                        ? '1 coincidencia encontrada'
-                                        : `${filteredCustomers.length} coincidencias encontradas`}
-                                </p>
-                                {filteredCustomers.length > 0 ? (
-                                    <ul
-                                        className="grid gap-1"
-                                        aria-label="Coincidencias de clientes"
-                                    >
-                                        {filteredCustomers.map((customer) => (
-                                            <li key={customer.id}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        draft.selectCustomer(
-                                                            customer.id.toString(),
-                                                        );
-                                                        setCustomerSearch('');
-                                                    }}
-                                                    className="w-full rounded-lg bg-admin-surface-raised px-3 py-2 text-left text-sm transition-colors hover:bg-admin-accent/10 focus-visible:ring-2 focus-visible:ring-admin-accent focus-visible:outline-none"
-                                                >
-                                                    <span className="font-medium">
-                                                        {customer.name}
-                                                    </span>
-                                                    {customer.phone && (
-                                                        <span className="text-admin-text-secondary">
-                                                            {' · '}
-                                                            {customer.phone}
-                                                        </span>
-                                                    )}
-                                                </button>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="text-sm text-admin-text-secondary">
-                                        No encontramos clientes.
-                                    </p>
-                                )}
-                            </div>
+                {/* A counter order can optionally name or assign a customer. */}
+                <section className="grid gap-3">
+                    <h3 className="font-semibold">
+                        Cliente
+                        {isCounter && (
+                            <span className="ml-2 text-xs font-normal text-admin-text-secondary">
+                                (opcional)
+                            </span>
                         )}
-                        {selectedCustomer && (
-                            <div className="flex items-center justify-between gap-3 rounded-lg bg-admin-surface-raised px-3 py-2 text-sm">
-                                <span>
-                                    <span className="font-medium">
-                                        {selectedCustomer.name}
-                                    </span>
-                                    {selectedCustomer.phone
-                                        ? ` · ${selectedCustomer.phone}`
-                                        : ''}
-                                </span>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => draft.selectCustomer('new')}
+                    </h3>
+                    {isCounter && (
+                        <p className="text-sm text-admin-text-secondary">
+                            Dejalo vacío para un pedido de mostrador sin
+                            cliente, o asigná un nombre o cliente.
+                        </p>
+                    )}
+                    <Field
+                        id="customer-search"
+                        label="Buscar cliente"
+                        value={customerSearch}
+                        onChange={setCustomerSearch}
+                        placeholder="Nombre o teléfono"
+                    />
+                    {customerSearch.trim() && (
+                        <div className="grid gap-2">
+                            <p className="sr-only" role="status">
+                                {filteredCustomers.length === 1
+                                    ? '1 coincidencia encontrada'
+                                    : `${filteredCustomers.length} coincidencias encontradas`}
+                            </p>
+                            {filteredCustomers.length > 0 ? (
+                                <ul
+                                    className="grid gap-1"
+                                    aria-label="Coincidencias de clientes"
                                 >
-                                    Crear cliente rápido
-                                </Button>
-                            </div>
-                        )}
-                        {form.data.customer_id === null && (
-                            <>
+                                    {filteredCustomers.map((customer) => (
+                                        <li key={customer.id}>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    draft.selectCustomer(
+                                                        customer.id.toString(),
+                                                    );
+                                                    setCustomerSearch('');
+                                                }}
+                                                className="w-full rounded-lg bg-admin-surface-raised px-3 py-2 text-left text-sm transition-colors hover:bg-admin-accent/10 focus-visible:ring-2 focus-visible:ring-admin-accent focus-visible:outline-none"
+                                            >
+                                                <span className="font-medium">
+                                                    {customer.name}
+                                                </span>
+                                                {customer.phone && (
+                                                    <span className="text-admin-text-secondary">
+                                                        {' · '}
+                                                        {customer.phone}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="text-sm text-admin-text-secondary">
+                                    No encontramos clientes.
+                                </p>
+                            )}
+                        </div>
+                    )}
+                    {selectedCustomer && (
+                        <div className="flex items-center justify-between gap-3 rounded-lg bg-admin-surface-raised px-3 py-2 text-sm">
+                            <span>
+                                <span className="font-medium">
+                                    {selectedCustomer.name}
+                                </span>
+                                {selectedCustomer.phone
+                                    ? ` · ${selectedCustomer.phone}`
+                                    : ''}
+                            </span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => draft.selectCustomer('new')}
+                            >
+                                Crear cliente rápido
+                            </Button>
+                        </div>
+                    )}
+                    {form.data.customer_id === null && (
+                        <>
+                            <Field
+                                id="new-customer-name"
+                                label="Nombre"
+                                value={form.data.customer.name}
+                                onChange={(name) =>
+                                    form.setData('customer', {
+                                        ...form.data.customer,
+                                        name,
+                                    })
+                                }
+                                required={form.data.delivery_type !== 'dine_in'}
+                            />
+                            <Field
+                                id="new-customer-phone"
+                                label="Teléfono"
+                                value={form.data.customer.phone}
+                                onChange={(phone) =>
+                                    form.setData('customer', {
+                                        ...form.data.customer,
+                                        phone,
+                                    })
+                                }
+                            />
+                            {form.data.delivery_type !== 'dine_in' && (
                                 <Field
-                                    id="new-customer-name"
-                                    label="Nombre"
-                                    value={form.data.customer.name}
-                                    onChange={(name) =>
-                                        form.setData('customer', {
-                                            ...form.data.customer,
-                                            name,
-                                        })
-                                    }
-                                    required={
-                                        form.data.delivery_type !== 'dine_in'
-                                    }
+                                    id="new-customer-address"
+                                    label="Dirección"
+                                    value={form.data.customer.address}
+                                    onChange={draft.setCustomerAddress}
                                 />
-                                <Field
-                                    id="new-customer-phone"
-                                    label="Teléfono"
-                                    value={form.data.customer.phone}
-                                    onChange={(phone) =>
-                                        form.setData('customer', {
-                                            ...form.data.customer,
-                                            phone,
-                                        })
-                                    }
-                                />
-                                {form.data.delivery_type !== 'dine_in' && (
-                                    <Field
-                                        id="new-customer-address"
-                                        label="Dirección"
-                                        value={form.data.customer.address}
-                                        onChange={draft.setCustomerAddress}
-                                    />
-                                )}
-                            </>
-                        )}
-                    </section>
-                )}
+                            )}
+                        </>
+                    )}
+                </section>
 
                 <section className="grid gap-3">
                     <h3 className="font-semibold">Preparación</h3>
@@ -315,8 +325,8 @@ export function AdminOrderDetailsFields({
                             </div>
                             {form.data.delivery_type === 'dine_in' ? (
                                 <p className="text-sm text-admin-text-secondary">
-                                    Consumo en el local · sin cliente, dirección
-                                    ni programación.
+                                    Consumo en el local · sin dirección ni
+                                    programación.
                                 </p>
                             ) : (
                                 <>

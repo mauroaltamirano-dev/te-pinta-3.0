@@ -464,8 +464,20 @@ export function useAdminOrderDraft(
                           delivery_type: 'pickup',
                       }
                     : form.data.delivery_type === 'dine_in'
-                      ? // A counter order is immediate and anonymous: no schedule, address or customer.
-                        { ...form.data, ...anonymous }
+                      ? {
+                            // A counter order is immediate: no schedule or address,
+                            // but an optional free name or assigned client is kept.
+                            ...form.data,
+                            delivery_date: null,
+                            delivery_period: null,
+                            delivery_time: null,
+                            delivery_address: null,
+                            customer:
+                                form.data.customer_id === null &&
+                                form.data.customer.name.trim() !== ''
+                                    ? form.data.customer
+                                    : null,
+                        }
                       : form.data,
             );
             setCreatedOrder(data);
