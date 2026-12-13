@@ -239,6 +239,10 @@ Orders builds every printable document in `Support/OrderDocuments.php` and emits
 
 The order list and detail label the recipient by precedence: an explicit customer name or assigned client wins; otherwise a genuine table order shows the code of its linked dining table ("Mesa <code>", including historical closed sessions), and a counter/salón order without a name shows a neutral "Mostrador" (never "sin cliente asociado"). The label is presentational and derived from the linked dining table; it never fabricates a stored customer. Staff with order-management permission can open the existing edit page directly from an open card; closed orders do not gain a direct edit action and retain their existing correction authorization.
 
+`GET /admin/orders` sorts by recent activity (`created_at` descending, `id` as the stable tiebreak) by default, so a freshly created order is never buried under older orders. The default exists because `delivery_date` is null for `dine_in` orders (tables and counter) and PostgreSQL orders `DESC` with `NULLS FIRST`, which otherwise floats stale table orders above recent dated client orders. The `delivery_date`, `customer`, `total` and `id` sorts remain selectable; `direction` still applies.
+
+A server-backed, URL-shareable `types[]` filter narrows the list by delivery kind: `counter` (a `dine_in` order without a table session), `pickup`, `delivery`, and `table` (any order with a table session, i.e. `dine_in` opened from the floor). When `types` is absent it defaults to `counter`, `pickup` and `delivery`, so table orders keep their own view instead of overlapping the rest. The filter combines with the status groups (`all`/`in_progress`/`delivered`/`cancelled` and the exact `status`), the delivery-date filter and the search box, and the resolved kinds are echoed in `filters.types`.
+
 ## Admin quick order
 
 `/admin` is the quick-order screen ([ADR 0001](decisions/0001-admin-home-is-quick-order.md)); `/admin/orders/create` is the full-page alternative.
