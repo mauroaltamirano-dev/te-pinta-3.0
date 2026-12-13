@@ -3,6 +3,7 @@ import type {
     DeliveryPeriod,
     DeliveryType,
     OrderCondition,
+    OrderDeliveryKind,
     OrderStatus,
     PaymentMethod,
     PaymentStatus,
@@ -45,6 +46,13 @@ export const deliveryTypeLabels: Record<DeliveryType, string> = {
     delivery: 'Envío',
     pickup: 'Retiro',
     dine_in: 'Salón',
+};
+
+export const deliveryKindLabels: Record<OrderDeliveryKind, string> = {
+    counter: 'Mostrador',
+    pickup: 'Retiro',
+    delivery: 'Envío',
+    table: 'Mesa',
 };
 
 export const deliveryPeriodLabels: Record<DeliveryPeriod, string> = {

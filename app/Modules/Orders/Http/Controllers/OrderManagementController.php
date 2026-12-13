@@ -8,6 +8,7 @@ use App\Modules\Orders\Actions\BuildOrderDashboardData;
 use App\Modules\Orders\Actions\CreateOrder;
 use App\Modules\Orders\Actions\UpdateOrder;
 use App\Modules\Orders\Data\OrderCheckoutData;
+use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\OrderSource;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Http\Requests\StoreAdminOrderRequest;
@@ -16,6 +17,7 @@ use App\Modules\Orders\Http\Resources\AdminOrderResource;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Support\OpenTableOrders;
 use App\Modules\Orders\Support\OrderSummaryFormatter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +50,9 @@ final class OrderManagementController
             'status' => ['nullable', Rule::enum(OrderStatus::class)],
             'group' => ['nullable', Rule::in(['all', 'in_progress', 'delivered', 'cancelled'])],
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'sort' => ['nullable', Rule::in(['delivery_date', 'customer', 'total', 'id'])],
+            'types' => ['nullable', 'array'],
+            'types.*' => [Rule::in(['counter', 'pickup', 'delivery', 'table'])],
+            'sort' => ['nullable', Rule::in(['recent', 'delivery_date', 'customer', 'total', 'id'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'view' => ['nullable', Rule::in(['grid', 'list'])],
             'order' => ['nullable', 'string', 'max:32', 'regex:/^TP-[0-9]+$/'],
@@ -62,14 +66,21 @@ final class OrderManagementController
                 OrderStatus::Cancelled->value => 'cancelled',
                 default => 'in_progress',
             };
-        $sort = $filters['sort'] ?? 'delivery_date';
+        $sort = $filters['sort'] ?? 'recent';
         $direction = $filters['direction'] ?? 'desc';
         $sortColumn = match ($sort) {
+            'delivery_date' => 'delivery_date',
             'customer' => 'customer_name_snapshot',
             'total' => 'total',
             'id' => 'id',
-            default => 'delivery_date',
+            // Recent activity first, independent of the optional delivery date. A null
+            // delivery_date (table and counter dine_in orders) must never float a stale
+            // order above a freshly created one.
+            default => 'created_at',
         };
+        $types = empty($filters['types'])
+            ? ['counter', 'pickup', 'delivery']
+            : array_values(array_unique($filters['types']));
         $orders = Order::query()->with([
             'items.compositions',
             'toppings',
@@ -88,6 +99,7 @@ final class OrderManagementController
             ->when($status === null && $group === 'delivered', fn ($query) => $query->where('status', OrderStatus::Delivered))
             ->when($status === null && $group === 'cancelled', fn ($query) => $query->where('status', OrderStatus::Cancelled))
             ->when(isset($filters['date']), fn ($query) => $query->whereDate('delivery_date', $filters['date']))
+            ->where(fn ($query) => $this->applyDeliveryTypeFilter($query, $types))
             ->orderBy($sortColumn, $direction)
             ->when($sortColumn !== 'id', fn ($query) => $query->orderBy('id', $direction))
             ->paginate(25)
@@ -109,6 +121,7 @@ final class OrderManagementController
                 'status' => $status,
                 'group' => $group,
                 'date' => $filters['date'] ?? null,
+                'types' => $types,
                 'sort' => $sort,
                 'direction' => $direction,
                 'view' => $filters['view'] ?? 'grid',
@@ -117,6 +130,31 @@ final class OrderManagementController
             'selectedOrderSummary' => $selectedOrder === null ? null : $formatter->formatAdmin($selectedOrder),
             ...$dashboardData->execute(),
         ]);
+    }
+
+    /**
+     * Restrict the listing to the requested delivery kinds. A table order is any order
+     * with a table session; a counter order is a `dine_in` order without one; pickup and
+     * delivery map to their delivery type.
+     *
+     * @param  Builder<Order>  $query
+     * @param  list<string>  $types
+     */
+    private function applyDeliveryTypeFilter(Builder $query, array $types): void
+    {
+        $query->where(function ($query) use ($types): void {
+            foreach ($types as $type) {
+                $query->orWhere(function ($query) use ($type): void {
+                    match ($type) {
+                        'table' => $query->whereHas('tableSession'),
+                        'counter' => $query->where('delivery_type', DeliveryType::DineIn)->whereDoesntHave('tableSession'),
+                        'pickup' => $query->where('delivery_type', DeliveryType::Pickup),
+                        'delivery' => $query->where('delivery_type', DeliveryType::Delivery),
+                        default => null,
+                    };
+                });
+            }
+        });
     }
 
     public function create(BuildAdminOrderFormOptions $options): Response
