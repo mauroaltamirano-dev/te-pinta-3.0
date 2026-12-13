@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    Calculator,
     LayoutDashboard,
     LogOut,
     Megaphone,
@@ -41,6 +42,7 @@ const icons: Record<AdminNavigationIcon, LucideIcon> = {
     marketing: Megaphone,
     inventory: Package,
     management: WalletCards,
+    accounting: Calculator,
     settings: Settings,
 };
 

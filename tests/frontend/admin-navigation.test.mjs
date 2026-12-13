@@ -21,7 +21,7 @@ const outline = (groups) =>
         entries.map((entry) => entry.label),
     ]);
 
-test('owners see 9 entries in 6 groups, one icon per destination', () => {
+test('owners see 10 entries in 7 groups, one icon per destination', () => {
     const groups = visibleAdminNavigation(roles.owner);
 
     assert.deepEqual(outline(groups), [
@@ -30,11 +30,12 @@ test('owners see 9 entries in 6 groups, one icon per destination', () => {
         ['Catálogo', ['Productos', 'Marketing']],
         ['Stock y costos', ['Inventario']],
         ['Finanzas', ['Gestión']],
+        ['Contabilidad', ['Contabilidad']],
         ['Configuración', ['Configuración']],
     ]);
 
     const entries = groups.flatMap((group) => group.entries);
-    assert.equal(new Set(entries.map((entry) => entry.icon)).size, 9);
+    assert.equal(new Set(entries.map((entry) => entry.icon)).size, 10);
     assert.deepEqual(
         entries.map((entry) => entry.href),
         [
@@ -46,6 +47,7 @@ test('owners see 9 entries in 6 groups, one icon per destination', () => {
             '/admin/marketing',
             '/admin/inventory',
             '/admin/management',
+            '/admin/accounting',
             '/admin/settings/general',
         ],
     );
@@ -58,6 +60,7 @@ test('each role sees only the entries its permissions open', () => {
         ['Catálogo', ['Productos', 'Marketing']],
         ['Stock y costos', ['Inventario']],
         ['Finanzas', ['Gestión']],
+        ['Contabilidad', ['Contabilidad']],
         ['Configuración', ['Configuración']],
     ]);
     assert.deepEqual(outline(visibleAdminNavigation(roles.cashier)), [
@@ -81,6 +84,7 @@ test('each role sees only the entries its permissions open', () => {
         ['Catálogo', ['Productos']],
         ['Stock y costos', ['Inventario']],
         ['Finanzas', ['Gestión']],
+        ['Contabilidad', ['Contabilidad']],
     ]);
     assert.deepEqual(visibleAdminNavigation([]), []);
 });
@@ -131,6 +135,8 @@ test('the active entry follows every page it absorbs', () => {
     assert.equal(active('/admin/inventory/recipes/4'), 'Inventario');
     assert.equal(active('/admin/management?section=wallets'), 'Gestión');
     assert.equal(active('/admin/management/purchases/create'), 'Gestión');
+    assert.equal(active('/admin/accounting'), 'Contabilidad');
+    assert.equal(active('/admin/accounting?period=week'), 'Contabilidad');
     assert.equal(active('/admin/settings/general'), 'Configuración');
     assert.equal(active('/admin/restaurant/floor'), 'Configuración');
     assert.equal(active('/admin/users'), 'Configuración');

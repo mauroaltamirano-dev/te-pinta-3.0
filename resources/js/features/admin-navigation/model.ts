@@ -16,6 +16,7 @@ export type AdminNavigationIcon =
     | 'marketing'
     | 'inventory'
     | 'management'
+    | 'accounting'
     | 'settings';
 
 export interface AdminNavigationSection {
@@ -194,6 +195,18 @@ const navigation: AdminNavigationGroup[] = [
                 icon: 'management',
                 permission: 'finance.view',
                 paths: ['/admin/management'],
+            },
+        ],
+    },
+    {
+        label: 'Contabilidad',
+        entries: [
+            {
+                label: 'Contabilidad',
+                href: '/admin/accounting',
+                icon: 'accounting',
+                permission: 'finance.view',
+                paths: ['/admin/accounting'],
             },
         ],
     },
