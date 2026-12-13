@@ -18,12 +18,14 @@ export function OrderEditButton({
     version,
     closed,
     compactLabel = false,
+    iconOnly = false,
     className,
 }: {
     orderId: string;
     version?: number;
     closed: boolean;
     compactLabel?: boolean;
+    iconOnly?: boolean;
     className?: string;
 }) {
     const [open, setOpen] = useState(false);
@@ -32,9 +34,18 @@ export function OrderEditButton({
 
     if (!closed) {
         return (
-            <Button asChild className={className}>
-                <Link href={`/admin/orders/${orderId}/edit`}>
-                    <Pencil /> {compactLabel ? 'Editar' : 'Editar pedido'}
+            <Button
+                asChild
+                size={iconOnly ? 'icon' : 'default'}
+                className={className}
+            >
+                <Link
+                    href={`/admin/orders/${orderId}/edit`}
+                    aria-label={iconOnly ? 'Editar pedido' : undefined}
+                    title={iconOnly ? 'Editar pedido' : undefined}
+                >
+                    <Pencil />
+                    {!iconOnly && (compactLabel ? 'Editar' : 'Editar pedido')}
                 </Link>
             </Button>
         );

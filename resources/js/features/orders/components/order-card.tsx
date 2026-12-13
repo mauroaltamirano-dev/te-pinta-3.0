@@ -225,17 +225,23 @@ export function OrderCard({ order, view = 'grid', onOpen }: OrderCardProps) {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <OrderPaymentToggle order={order} />
-                    {canEdit && (
-                        <OrderEditButton orderId={order.id} closed={false} />
-                    )}
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onOpen(order)}
-                    >
-                        <ReceiptText /> Ver comprobante
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        {canEdit && (
+                            <OrderEditButton
+                                orderId={order.id}
+                                closed={false}
+                                iconOnly
+                            />
+                        )}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onOpen(order)}
+                        >
+                            <ReceiptText /> Ver detalles
+                        </Button>
+                    </div>
                 </div>
             </footer>
         </article>
