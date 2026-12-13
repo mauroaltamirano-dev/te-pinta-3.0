@@ -3,7 +3,6 @@
 namespace App\Modules\Dashboard\Queries;
 
 use App\Modules\Dashboard\Enums\DashboardPeriod;
-use App\Modules\Orders\Enums\DeliveryPeriod;
 use App\Modules\Orders\Enums\DeliveryType;
 use App\Modules\Orders\Enums\OrderCondition;
 use App\Modules\Orders\Enums\OrderStatus;
@@ -35,7 +34,11 @@ final readonly class BuildOperationalDashboard
         OrderStatus::Prepared->value,
     ];
 
-    public function __construct(private OrderBusinessDate $businessDate) {}
+    public function __construct(
+        private OrderBusinessDate $businessDate,
+        private SnapshotProductUnits $productUnits,
+        private BuildSalesEvolution $salesEvolution,
+    ) {}
 
     /** @return array<string, mixed> */
     public function execute(DashboardPeriod $period): array
@@ -84,7 +87,7 @@ final readonly class BuildOperationalDashboard
             'urgent_orders' => $this->urgentOrders($todayDate),
             'today_orders' => $this->todayOrders($todayDate),
             'top_products' => $this->topProducts($startDate, $endDate),
-            'evolution' => $this->evolution($period, $start, $end),
+            'evolution' => $this->salesEvolution->execute($period, $start, $end),
             'delivery_distribution' => [
                 [
                     'type' => DeliveryType::Delivery->value,
@@ -219,28 +222,8 @@ final readonly class BuildOperationalDashboard
     /** @return array<int, array{product_id: int, name: string, units_count: int}> */
     private function topProducts(string $startDate, string $endDate): array
     {
-        $directItems = DB::table('order_items AS items')
-            ->join('orders', 'orders.id', '=', 'items.order_id')
-            ->whereNull('orders.deleted_at')
-            ->whereBetween('orders.delivery_date', [$startDate, $endDate])
-            ->whereIn('orders.status', self::CONFIRMED_STATUSES)
-            ->whereNotNull('items.product_id')
-            ->selectRaw('items.product_id, items.product_name, items.order_id, items.units_count');
-
-        $composedItems = DB::table('order_item_compositions AS compositions')
-            ->join('order_items AS items', 'items.id', '=', 'compositions.order_item_id')
-            ->join('orders', 'orders.id', '=', 'items.order_id')
-            ->whereNull('orders.deleted_at')
-            ->whereBetween('orders.delivery_date', [$startDate, $endDate])
-            ->whereIn('orders.status', self::CONFIRMED_STATUSES)
-            ->selectRaw('compositions.product_id, compositions.product_name, items.order_id, compositions.quantity AS units_count');
-
-        $rankedItems = DB::query()
-            ->fromSub($directItems->unionAll($composedItems), 'product_units')
-            ->selectRaw('product_id, product_name, units_count, ROW_NUMBER() OVER (PARTITION BY product_id ORDER BY order_id DESC, product_name ASC) AS name_rank');
-
         return DB::query()
-            ->fromSub($rankedItems, 'ranked_product_units')
+            ->fromSub($this->productUnits->rankedSubquery($startDate, $endDate), 'ranked_product_units')
             ->selectRaw('product_id, MAX(product_name) FILTER (WHERE name_rank = 1) AS name, SUM(units_count) AS units_count')
             ->groupBy('product_id')
             ->orderByDesc('units_count')
@@ -253,54 +236,5 @@ final readonly class BuildOperationalDashboard
                 'units_count' => (int) $product->units_count,
             ])
             ->all();
-    }
-
-    /** @return array<int, array{bucket: string, total: int}> */
-    private function evolution(
-        DashboardPeriod $period,
-        CarbonImmutable $start,
-        CarbonImmutable $end,
-    ): array {
-        if ($period === DashboardPeriod::Today) {
-            $totals = DB::table('orders')
-                ->whereNull('deleted_at')
-                ->where('delivery_date', $start->toDateString())
-                ->whereIn('status', self::CONFIRMED_STATUSES)
-                ->selectRaw('delivery_period, COALESCE(SUM(total), 0) AS total')
-                ->groupBy('delivery_period')
-                ->pluck('total', 'delivery_period');
-
-            return array_map(
-                fn (DeliveryPeriod $deliveryPeriod): array => [
-                    'bucket' => $deliveryPeriod->value,
-                    'total' => (int) ($totals[$deliveryPeriod->value] ?? 0),
-                ],
-                DeliveryPeriod::cases(),
-            );
-        }
-
-        $bucketExpression = $period === DashboardPeriod::All
-            ? "TO_CHAR(delivery_date, 'YYYY-MM')"
-            : 'delivery_date::text';
-        $totals = DB::table('orders')
-            ->whereNull('deleted_at')
-            ->whereBetween('delivery_date', [$start->toDateString(), $end->toDateString()])
-            ->whereIn('status', self::CONFIRMED_STATUSES)
-            ->selectRaw("{$bucketExpression} AS bucket, COALESCE(SUM(total), 0) AS total")
-            ->groupByRaw($bucketExpression)
-            ->pluck('total', 'bucket');
-
-        $evolution = [];
-        $date = $period === DashboardPeriod::All ? $start->startOfMonth() : $start;
-        $lastDate = $period === DashboardPeriod::All ? $end->startOfMonth() : $end;
-        for (; $date->lessThanOrEqualTo($lastDate); $date = $period === DashboardPeriod::All ? $date->addMonth() : $date->addDay()) {
-            $bucket = $period === DashboardPeriod::All ? $date->format('Y-m') : $date->toDateString();
-            $evolution[] = [
-                'bucket' => $bucket,
-                'total' => (int) ($totals[$bucket] ?? 0),
-            ];
-        }
-
-        return $evolution;
     }
 }
