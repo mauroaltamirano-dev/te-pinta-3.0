@@ -1,6 +1,8 @@
 export type OrderSource = 'admin' | 'public_checkout' | 'pos';
 export type OrderCondition = 'raw' | 'cooked';
 export type DeliveryType = 'delivery' | 'pickup' | 'dine_in';
+/** Operational delivery kind used by the order list filters. */
+export type OrderDeliveryKind = 'counter' | 'pickup' | 'delivery' | 'table';
 export type DeliveryPeriod = 'midday' | 'afternoon' | 'night';
 export type OrderStatus =
     'pending_confirmation' | 'waiting' | 'prepared' | 'delivered' | 'cancelled';

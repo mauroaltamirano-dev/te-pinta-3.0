@@ -46,11 +46,13 @@ import { OrderCollection } from '@/features/orders/components/order-collection';
 import { OrderTicketDialog } from '@/features/orders/components/order-ticket-dialog';
 import { OrdersInsightsPanel } from '@/features/orders/components/orders-insights-panel';
 import {
+    deliveryKindLabels,
     orderStatusLabels,
     orderStatuses,
 } from '@/features/orders/presentation';
 import type {
     AdminOrder,
+    OrderDeliveryKind,
     OrderInsightsCondition,
     OrderInsightsDeliveryType,
     OrderInsightsProduct,
@@ -68,8 +70,28 @@ const orderGroups = [
 ] as const;
 
 type OrderGroup = (typeof orderGroups)[number]['value'];
-type OrderSort = 'delivery_date' | 'customer' | 'total' | 'id';
+type OrderSort = 'recent' | 'delivery_date' | 'customer' | 'total' | 'id';
 type SortDirection = 'asc' | 'desc';
+
+const deliveryKinds = [
+    'counter',
+    'pickup',
+    'delivery',
+    'table',
+] as const satisfies readonly OrderDeliveryKind[];
+/** Default listing: the non-table kinds, so table orders keep their own view. */
+const defaultDeliveryKinds: OrderDeliveryKind[] = [
+    'counter',
+    'pickup',
+    'delivery',
+];
+
+function isDefaultDeliveryKinds(kinds: OrderDeliveryKind[]): boolean {
+    return (
+        kinds.length === defaultDeliveryKinds.length &&
+        defaultDeliveryKinds.every((kind) => kinds.includes(kind))
+    );
+}
 
 interface OrdersProps {
     orders: PaginatedOrders;
@@ -78,6 +100,7 @@ interface OrdersProps {
         status: OrderStatus | null;
         group: OrderGroup;
         date: string | null;
+        types: OrderDeliveryKind[];
         sort: OrderSort;
         direction: SortDirection;
         view: OrdersView;
@@ -120,6 +143,7 @@ export default function Orders({
     );
     const [group, setGroup] = useState<OrderGroup>(filters.group);
     const [date, setDate] = useState(filters.date ?? '');
+    const [types, setTypes] = useState<OrderDeliveryKind[]>(filters.types);
     const [sort, setSort] = useState<OrderSort>(filters.sort);
     const [direction, setDirection] = useState<SortDirection>(
         filters.direction,
@@ -148,6 +172,7 @@ export default function Orders({
             status: OrderStatus | 'all';
             group: OrderGroup;
             date: string;
+            types: OrderDeliveryKind[];
             sort: OrderSort;
             direction: SortDirection;
             view: OrdersView;
@@ -159,6 +184,7 @@ export default function Orders({
             status,
             group,
             date,
+            types,
             sort,
             direction,
             view,
@@ -170,7 +196,10 @@ export default function Orders({
             ...(next.status !== 'all' ? { status: next.status } : {}),
             ...(next.group !== 'all' ? { group: next.group } : {}),
             ...(next.date ? { date: next.date } : {}),
-            ...(next.sort !== 'delivery_date' ? { sort: next.sort } : {}),
+            ...(isDefaultDeliveryKinds(next.types)
+                ? {}
+                : { types: next.types }),
+            ...(next.sort !== 'recent' ? { sort: next.sort } : {}),
             ...(next.direction !== 'desc' ? { direction: next.direction } : {}),
             ...(next.view !== 'grid' ? { view: next.view } : {}),
             ...(next.order ? { order: next.order } : {}),
@@ -199,15 +228,25 @@ export default function Orders({
     const clearFilters = () => {
         setStatus('all');
         setDate('');
-        setSort('delivery_date');
+        setTypes(defaultDeliveryKinds);
+        setSort('recent');
         setDirection('desc');
         setFilterOpen(false);
         navigate({
             status: 'all',
             date: '',
-            sort: 'delivery_date',
+            types: defaultDeliveryKinds,
+            sort: 'recent',
             direction: 'desc',
         });
+    };
+    const toggleDeliveryKind = (kind: OrderDeliveryKind) => {
+        const toggled = types.includes(kind)
+            ? types.filter((value) => value !== kind)
+            : [...types, kind];
+        const nextTypes = toggled.length === 0 ? defaultDeliveryKinds : toggled;
+        setTypes(nextTypes);
+        navigate({ types: nextTypes });
     };
     const selectGroup = (nextGroup: OrderGroup) => {
         setGroup(nextGroup);
@@ -241,7 +280,7 @@ export default function Orders({
                 >
                     <div
                         data-testid="orders-primary-column"
-                        className="grid min-w-0 content-start gap-4 xl:h-full xl:min-h-0 xl:grid-rows-[auto_auto_auto_auto_minmax(0,1fr)]"
+                        className="grid min-w-0 content-start gap-4 xl:h-full xl:min-h-0 xl:grid-rows-[auto_auto_auto_auto_auto_minmax(0,1fr)]"
                     >
                         <header className="grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_auto] lg:items-end">
                             <div>
@@ -489,6 +528,9 @@ export default function Orders({
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
+                                                        <SelectItem value="recent">
+                                                            Más recientes
+                                                        </SelectItem>
                                                         <SelectItem value="delivery_date">
                                                             Fecha de entrega
                                                         </SelectItem>
@@ -578,6 +620,32 @@ export default function Orders({
                                     </ToggleGroupItem>
                                 </ToggleGroup>
                             </div>
+                        </div>
+
+                        <div
+                            role="group"
+                            aria-label="Filtrar por tipo de entrega"
+                            className="flex min-w-0 flex-wrap items-center gap-2"
+                        >
+                            {deliveryKinds.map((kind) => {
+                                const active = types.includes(kind);
+
+                                return (
+                                    <button
+                                        key={kind}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => toggleDeliveryKind(kind)}
+                                        className={`min-h-11 rounded-full border px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-admin-accent focus-visible:outline-none ${
+                                            active
+                                                ? 'border-admin-accent bg-admin-accent text-admin-on-accent'
+                                                : 'border-admin-border bg-admin-surface text-admin-text-secondary hover:text-admin-text-primary'
+                                        }`}
+                                    >
+                                        {deliveryKindLabels[kind]}
+                                    </button>
+                                );
+                            })}
                         </div>
 
                         <p className="text-sm text-admin-text-tertiary">
