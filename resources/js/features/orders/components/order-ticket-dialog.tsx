@@ -9,6 +9,7 @@ import {
 import { CopyOrderDetailButton } from '@/features/orders/components/copy-order-detail-button';
 import { OrderEditButton } from '@/features/orders/components/order-edit-button';
 import { PrintOrderBillButton } from '@/features/orders/components/print-order-bill-button';
+import { ReprintOrderKitchenButton } from '@/features/orders/components/reprint-order-kitchen-button';
 import {
     formatDeliveryPeriod,
     formatOrderCustomer,
@@ -187,7 +188,11 @@ export function OrderTicketDialog({
                             />
                             <PrintOrderBillButton
                                 order={order}
-                                className="col-span-2 h-11 border-ticket-rule bg-ticket-paper text-ticket-ink hover:bg-ticket-rule/35 hover:text-ticket-ink"
+                                className="h-11 border-ticket-rule bg-ticket-paper text-ticket-ink hover:bg-ticket-rule/35 hover:text-ticket-ink"
+                            />
+                            <ReprintOrderKitchenButton
+                                order={order}
+                                className="h-11 border-ticket-rule bg-ticket-paper text-ticket-ink hover:bg-ticket-rule/35 hover:text-ticket-ink"
                             />
                         </footer>
                     </>

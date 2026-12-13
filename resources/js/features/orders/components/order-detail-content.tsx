@@ -13,6 +13,7 @@ import {
 import { CopyOrderDetailButton } from '@/features/orders/components/copy-order-detail-button';
 import { OrderEditButton } from '@/features/orders/components/order-edit-button';
 import { PrintOrderBillButton } from '@/features/orders/components/print-order-bill-button';
+import { ReprintOrderKitchenButton } from '@/features/orders/components/reprint-order-kitchen-button';
 import {
     formatDeliveryPeriod,
     formatOrderCustomer,
@@ -141,6 +142,10 @@ export function OrderDetailContent({
                         className="w-full sm:w-auto"
                     />
                     <PrintOrderBillButton
+                        order={order}
+                        className="w-full sm:w-auto"
+                    />
+                    <ReprintOrderKitchenButton
                         order={order}
                         className="w-full sm:w-auto"
                     />

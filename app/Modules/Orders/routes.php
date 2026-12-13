@@ -2,6 +2,7 @@
 
 use App\Modules\Orders\Http\Controllers\EnableClosedOrderEditController;
 use App\Modules\Orders\Http\Controllers\OrderBillController;
+use App\Modules\Orders\Http\Controllers\OrderKitchenReprintController;
 use App\Modules\Orders\Http\Controllers\OrderManagementController;
 use App\Modules\Orders\Http\Controllers\OrderPaymentStatusController;
 use App\Modules\Orders\Http\Controllers\OrderPricingController;
@@ -26,6 +27,7 @@ Route::put('/orders/{order}', [OrderManagementController::class, 'update'])->mid
 Route::get('/orders/{order}', [OrderManagementController::class, 'show'])->middleware('can:orders.view')->name('orders.show');
 Route::patch('/orders/{order}/status', OrderStatusController::class)->middleware('can:orders.manage')->name('orders.status.update');
 Route::post('/orders/{order}/bill', OrderBillController::class)->middleware('can:orders.manage')->name('orders.bill');
+Route::post('/orders/{order}/reprint-kitchen', OrderKitchenReprintController::class)->middleware('can:orders.manage')->name('orders.reprint-kitchen');
 Route::patch('/orders/{order}/payment-status', OrderPaymentStatusController::class)->middleware('can:orders.manage')->name('orders.payment-status.update');
 Route::delete('/orders/{order}', [OrderManagementController::class, 'destroy'])->middleware('can:orders.manage')->name('orders.destroy');
 Route::get('/tables', [TableServiceController::class, 'index'])->middleware('can:orders.manage')->name('tables.index');
