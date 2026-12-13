@@ -54,6 +54,19 @@ changes. The data model (`customer_id`, `customer_name_snapshot`) already exists
   ORDERS_AND_PRICING.md (POS dine_in row, Admin order list precedence). Playwright run deferred (see
   L4).
 
+## Verification
+
+- phpunit `tests/Feature/Orders` (ephemeral container-copy against the isolated `testing` DB):
+  271 passed, 2162 assertions, incl. the 6 CounterOrderTest cases.
+- PHPStan: no errors. Pint: PASS. tsc `--noEmit`: clean. ESLint + Prettier: clean on all touched
+  TS/TSX. Vite production build: success (fresh manifest + 175 assets).
+- e2e (`tests/e2e/counter-order.spec.ts`, `order-context.spec.ts`): updated for the new behavior,
+  NOT executed here (Playwright needs the worktree served with its own seeded DB and browsers; the
+  running container serves the main checkout). See L4.
+- Risk: item 3 (order creation + orders list/detail). Backend code unchanged (contract already
+  present, now pinned by tests); behavior change is frontend + presentational. No pricing/ledger
+  touched, no migration.
+
 ## Log
 
 - **L1** Original request: see S1 (verbatim). Context: Order already has nullable `customer_id` and
