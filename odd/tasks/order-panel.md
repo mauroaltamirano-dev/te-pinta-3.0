@@ -19,6 +19,13 @@ Branch `feat/order-panel` off `main` (d10708c). UI/presentation only: right "Tu 
 - **T2** [S3] Clean up `quick-order-draft-panel.tsx` + `price-summary.tsx` (compact) layout/hierarchy/spacing. Route: inline. Commit: `feat(orders): ...`
 - **T3** [S8] Update `tests/e2e/pizza-combinations.spec.ts` to the new searchable-select interaction, same order-line assertion; run tsc/eslint/prettier. Commit folded with T1/T2 as appropriate.
 
+## Evidence
+
+- T1 — commit `0ec00ec` (`pizza-combination-field.tsx`, `tests/e2e/pizza-combinations.spec.ts`).
+- T2 — commit `8d9016d` (`quick-order-draft-panel.tsx`, `price-summary.tsx`).
+- Checks: `tsc --noEmit` and `eslint` clean on the four changed files (repo-wide tsc/eslint pre-failures are only missing Wayfinder-generated `@/routes` / `@/actions` modules, gitignored and built at dev/build time — unrelated to this change). `prettier --check resources/` passes.
+- e2e (`pizza-combinations.spec.ts`): extended to the searchable-select interaction, same order-line assertions; NOT run — requires full integration env (no `vendor`/composer install, no Postgres `testing_playwright`, no built assets, no Playwright browsers). phpunit: not run (no backend touched).
+
 ## Log
 
 - **L1** (user request, verbatim):
