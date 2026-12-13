@@ -2,16 +2,13 @@
 
 namespace App\Modules\Accounting\Queries;
 
+use App\Modules\Accounting\Support\ResolveAccountingRange;
 use App\Modules\Dashboard\Enums\DashboardPeriod;
 use App\Modules\Dashboard\Queries\BuildProductSalesReport;
 use App\Modules\Dashboard\Queries\BuildSalesEvolution;
 use App\Modules\Inventory\Queries\BuildProductCogsReport;
 use App\Modules\Management\Queries\BuildManagementFinancialSummary;
 use App\Modules\Management\Queries\BuildProductPurchaseReport;
-use App\Modules\Orders\Enums\OrderStatus;
-use App\Modules\Orders\Support\OrderBusinessDate;
-use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Read-only composition behind the Contabilidad page. It gathers, for a selected
@@ -27,15 +24,8 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class BuildAccountingReport
 {
-    /** @var array<int, string> */
-    private const CONFIRMED_STATUSES = [
-        OrderStatus::Waiting->value,
-        OrderStatus::Prepared->value,
-        OrderStatus::Delivered->value,
-    ];
-
     public function __construct(
-        private OrderBusinessDate $businessDate,
+        private ResolveAccountingRange $range,
         private BuildProductSalesReport $sales,
         private BuildProductPurchaseReport $purchases,
         private BuildProductCogsReport $cogs,
@@ -46,9 +36,7 @@ final readonly class BuildAccountingReport
     /** @return array<string, mixed> */
     public function execute(DashboardPeriod $period): array
     {
-        $today = $this->businessDate->today();
-        [$start, $end] = $period->range($today);
-        [$start, $end] = $this->resolveRange($start, $end, $today);
+        [$start, $end] = $this->range->forPeriod($period);
         $startDate = $start->toDateString();
         $endDate = $end->toDateString();
 
@@ -134,30 +122,5 @@ final readonly class BuildAccountingReport
             ?: $left['product_id'] <=> $right['product_id']);
 
         return $rows;
-    }
-
-    /**
-     * Turn the period range into a concrete [start, end]. For `all` (null range)
-     * it spans the earliest to latest confirmed business activity, defaulting to
-     * today when there is none.
-     *
-     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
-     */
-    private function resolveRange(?CarbonImmutable $start, ?CarbonImmutable $end, CarbonImmutable $today): array
-    {
-        if ($start !== null && $end !== null) {
-            return [$start, $end];
-        }
-
-        $bounds = DB::table('orders')
-            ->whereNull('deleted_at')
-            ->whereIn('status', self::CONFIRMED_STATUSES)
-            ->selectRaw('MIN(delivery_date) AS start_date, MAX(delivery_date) AS end_date')
-            ->first();
-
-        $start ??= $bounds?->start_date !== null ? CarbonImmutable::parse((string) $bounds->start_date) : $today;
-        $end ??= $bounds?->end_date !== null ? CarbonImmutable::parse((string) $bounds->end_date) : $today;
-
-        return [$start, $end];
     }
 }
