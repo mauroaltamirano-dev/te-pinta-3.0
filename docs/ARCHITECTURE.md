@@ -35,7 +35,8 @@ Controllers coordinate HTTP. Form Requests authorize and validate. Actions execu
 | `Settings` | Admin write surface for restaurant branding, ordering settings, raw-price discounts and add-ons (`/admin/settings/general`) |
 | `Inventory` | Items, units, categories, purchase presentations, stock movements, cost layers, valuation, recipes, production, adjustments, order consumption, current product costing |
 | `Management` | Wallets, immutable ledger, outflows, transfers, distributions, order payments, rich purchases, attachments, financial summary and audit (UI label: **Gestión**) |
-| `Dashboard` | Read-only operational dashboard over order snapshots (`/admin/dashboard`) |
+| `Dashboard` | Read-only operational dashboard over order snapshots (`/admin/dashboard`); also owns the shared snapshot product-unit and sales-evolution read models |
+| `Accounting` | Read-only Contabilidad reporting page (`/admin/accounting`, UI label **Contabilidad**): composes per-product sales, per-item purchases, historical COGS and derived profit from the owning modules; writes nothing and owns no source of truth |
 | `Marketing` | Featured-product scheduling, public-safe view model, dashboard summary |
 | `Instagram` | Story assets, schedules, publication queue, n8n automation API, signed media |
 | `PublicSite` | Public routes (`/`, `/menu`, `/cart`, checkout endpoints) delegating to Products and Orders |
@@ -80,6 +81,8 @@ Synchronous application events, registered in `app/Providers/AppServiceProvider.
 Orders reads product prices only through `Core\Contracts\ProductPriceProvider` (bound to `Products\Pricing\DatabaseProductPriceProvider`).
 
 The Products product single page (`GET /admin/settings/products/{product}`) composes Inventory read models through one narrow query seam, `Inventory\Queries\ProductInventoryOverview` (which itself reuses `SalesStockQuery`). This is a one-directional read-model dependency (Products → an Inventory query class), not a table coupling: Products never reads Inventory tables or models directly, and the page writes nothing. New Products→Inventory reads go through such a query, never through Inventory internals.
+
+The Contabilidad page (`GET /admin/accounting`, `finance.view`) is the composition seam for read-only accounting: `Accounting\Queries\BuildAccountingReport` calls one read model per owning module — `Dashboard\Queries\BuildProductSalesReport` and `BuildSalesEvolution` (order snapshots), `Management\Queries\BuildProductPurchaseReport` and `BuildManagementFinancialSummary` (purchase lines and ledger), `Inventory\Queries\BuildProductCogsReport` (historical consumption cost) — and composes the derived profit. Each number stays sourced from the module that owns it; Accounting never reads another module's tables and writes nothing. The snapshot product-unit rule lives once in `Dashboard\Queries\SnapshotProductUnits`, shared by the dashboard ranking and the sales report so they cannot drift. This is a one-directional read-model dependency (Accounting → owning-module query classes), the same pattern as Products → `ProductInventoryOverview`.
 
 ## Dependency rules
 

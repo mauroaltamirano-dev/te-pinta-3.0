@@ -127,6 +127,12 @@ Cancelled and soft-deleted orders never count. Dashboard sales are order-based, 
 - Product units come from snapshots: direct lines use `units_count`, combined dozens count each composition part once. Raw/cooked splits units; delivery/pickup splits orders. Evolution returns every bucket in calendar order with zeros filled by the backend.
 - The Marketing card shows Marketing's own summary ([STOREFRONT_AND_MARKETING.md](STOREFRONT_AND_MARKETING.md#dashboard-summary)).
 
+## Contabilidad (derived analytical report)
+
+`/admin/accounting` (UI label **Contabilidad**, `finance.view`) is a read-only reporting page owned by the `Accounting` module ([ARCHITECTURE.md](ARCHITECTURE.md#cross-module-integration)). It composes, per selectable period, per-product sales (order snapshots), per-item purchases (`purchase_lines`), historical COGS (frozen order-consumption cost) and the derived profit (sales − COGS). It writes nothing, owns no source of truth, and recomputes no formula.
+
+It is a **derived analytical report, not formal accounting**: profit uses historical COGS, which this document lists as **not a financial fact**. Ventas (order snapshots) and caja/ingresos (ledger `period_income`) are shown as **distinct, separately labelled numbers** that can legitimately differ; the page never conflates them. A product with any unknown-cost component is flagged, so a partial COGS is never presented as the whole truth. The operational close (period cut) is not part of this; it is a separate later slice.
+
 ## Not implemented
 
-Category CRUD, suppliers as a domain, multiple or partial payments per order, automatic reversal on cancel/unpay, structured payment correction after re-pricing, profitability or accounting reports, attachment retention policy.
+Category CRUD, suppliers as a domain, multiple or partial payments per order, automatic reversal on cancel/unpay, structured payment correction after re-pricing, formal profitability or accounting reports (only the derived Contabilidad analytical report above), the Contabilidad operational close (period cut), attachment retention policy.
