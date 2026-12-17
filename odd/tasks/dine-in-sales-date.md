@@ -24,10 +24,16 @@ Dine-in (table + counter) orders have a NULL `delivery_date`, so every period-bo
 
 ## Tasks
 
-- T1 (S1,S2) Add `OrderSalesBusinessDate` shared helper (expression + left join) with unit test. Route: inline. Commit: `feat(dashboard): add shared order sales business date helper`.
-- T2 (S2,S3,S6) Apply at evolution sites + `SalesEvolutionBuckets` with RED→GREEN feature tests. Commit: `fix(dashboard): bucket sales evolution by derived business date`.
-- T3 (S3,S6) Apply at report/summary/range sites (report, snapshot units, operational summary, accounting range) + feature tests. Commit: `fix(dashboard,accounting): include dine-in sales in period reports`.
-- T4 (S5,S6) Docs + re-pin existing tests. Commit folded into the slice that moves them.
+Shipped as one cohesive high-risk financial unit (Risk line names item 3 + 6, so native review can take it alone) plus its tracking doc:
+
+- T1 (S1–S4,S6) Shared helper + all 7 period-membership/bucketing sites + `SalesEvolutionBuckets` + feature tests (`tests/Feature/Dashboard/DineInSalesBusinessDateTest.php`, 6 tests). Evidence: commit `0997fc1`.
+- T2 (S5) Docs `docs/FINANCE.md` (Dashboard KPIs + Contabilidad). Evidence: commit `0997fc1`.
+- T3 (tracking) This feature document. Evidence: commit `ba450fe`.
+- Existing dashboard/accounting tests needed **no re-pin**: scheduled-order numbers are byte-identical (COALESCE returns `delivery_date` when set) and the read-model query count stays 7 (a LEFT JOIN adds no query); confirmed by the full suite passing unchanged.
+- Not done (correctly out of scope): the `today`-evolution per-period bars for dine-in orders (see L3), and the operational schedule cards (S4).
+- Deferred to the orchestrator/user: push, PR, deploy.
+
+_Earlier planned slicing (superseded; the sites are too coupled to land green separately): T1 helper; T2 evolution sites; T3 report/summary/range sites; T4 docs._
 
 ## Log
 
