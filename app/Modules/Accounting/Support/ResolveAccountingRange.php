@@ -3,6 +3,7 @@
 namespace App\Modules\Accounting\Support;
 
 use App\Modules\Dashboard\Enums\DashboardPeriod;
+use App\Modules\Dashboard\Queries\OrderSalesBusinessDate;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Support\OrderBusinessDate;
 use Carbon\CarbonImmutable;
@@ -24,7 +25,10 @@ final readonly class ResolveAccountingRange
         OrderStatus::Delivered->value,
     ];
 
-    public function __construct(private OrderBusinessDate $businessDate) {}
+    public function __construct(
+        private OrderBusinessDate $businessDate,
+        private OrderSalesBusinessDate $salesBusinessDate,
+    ) {}
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */
     public function forPeriod(DashboardPeriod $period): array
@@ -36,10 +40,12 @@ final readonly class ResolveAccountingRange
             return [$start, $end];
         }
 
-        $bounds = DB::table('orders')
-            ->whereNull('deleted_at')
-            ->whereIn('status', self::CONFIRMED_STATUSES)
-            ->selectRaw('MIN(delivery_date) AS start_date, MAX(delivery_date) AS end_date')
+        $salesDate = $this->salesBusinessDate->expression();
+        $tz = $this->salesBusinessDate->bindings();
+        $bounds = $this->salesBusinessDate->leftJoin(DB::table('orders'))
+            ->whereNull('orders.deleted_at')
+            ->whereIn('orders.status', self::CONFIRMED_STATUSES)
+            ->selectRaw("MIN({$salesDate}) AS start_date, MAX({$salesDate}) AS end_date", [...$tz, ...$tz])
             ->first();
 
         $start ??= $bounds?->start_date !== null ? CarbonImmutable::parse((string) $bounds->start_date) : $today;

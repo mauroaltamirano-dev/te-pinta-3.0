@@ -31,12 +31,16 @@ final readonly class BuildProductSalesEvolution
         OrderStatus::Delivered->value,
     ];
 
-    public function __construct(private SalesEvolutionBuckets $buckets) {}
+    public function __construct(
+        private SalesEvolutionBuckets $buckets,
+        private OrderSalesBusinessDate $businessDate,
+    ) {}
 
     /** @return array<int, array{bucket: string, units_count: int, revenue_total: int}> */
     public function execute(int $productId, DashboardPeriod $period, CarbonImmutable $start, CarbonImmutable $end): array
     {
-        $expression = $this->buckets->columnExpression($period, 'orders.delivery_date', 'orders.delivery_period');
+        $expression = $this->buckets->columnExpression($period, 'orders.delivery_period');
+        $bucketBindings = $this->buckets->columnBindings($period);
         $startDate = $start->toDateString();
         $endDate = $end->toDateString();
 
@@ -49,31 +53,36 @@ final readonly class BuildProductSalesEvolution
         };
 
         // Direct lines: units and revenue attributed straight to the product.
-        DB::table('order_items AS items')
-            ->join('orders', 'orders.id', '=', 'items.order_id')
+        $this->businessDate->wherePeriod(
+            DB::table('order_items AS items')->join('orders', 'orders.id', '=', 'items.order_id'),
+            $startDate,
+            $endDate,
+        )
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
             ->where('items.product_id', $productId)
-            ->whereBetween('orders.delivery_date', [$startDate, $endDate])
-            ->selectRaw("{$expression} AS bucket, COALESCE(SUM(items.units_count), 0) AS units, COALESCE(SUM(items.line_total), 0) AS revenue")
-            ->groupByRaw($expression)
+            ->selectRaw("{$expression} AS bucket, COALESCE(SUM(items.units_count), 0) AS units, COALESCE(SUM(items.line_total), 0) AS revenue", $bucketBindings)
+            ->groupByRaw('bucket')
             ->get()
             ->each(static fn (stdClass $row) => $add((string) $row->bucket, (int) $row->units, (int) $row->revenue));
 
         // Combined-dozen units for the product: each composition part's quantity.
-        DB::table('order_item_compositions AS compositions')
-            ->join('order_items AS items', 'items.id', '=', 'compositions.order_item_id')
-            ->join('orders', 'orders.id', '=', 'items.order_id')
+        $this->businessDate->wherePeriod(
+            DB::table('order_item_compositions AS compositions')
+                ->join('order_items AS items', 'items.id', '=', 'compositions.order_item_id')
+                ->join('orders', 'orders.id', '=', 'items.order_id'),
+            $startDate,
+            $endDate,
+        )
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
             ->where('compositions.product_id', $productId)
-            ->whereBetween('orders.delivery_date', [$startDate, $endDate])
-            ->selectRaw("{$expression} AS bucket, COALESCE(SUM(compositions.quantity), 0) AS units")
-            ->groupByRaw($expression)
+            ->selectRaw("{$expression} AS bucket, COALESCE(SUM(compositions.quantity), 0) AS units", $bucketBindings)
+            ->groupByRaw('bucket')
             ->get()
             ->each(static fn (stdClass $row) => $add((string) $row->bucket, (int) $row->units, 0));
 
-        $this->addComposedRevenue($productId, $expression, $startDate, $endDate, $add);
+        $this->addComposedRevenue($productId, $expression, $bucketBindings, $startDate, $endDate, $add);
 
         return array_map(
             static fn (string $bucket): array => [
@@ -91,22 +100,25 @@ final readonly class BuildProductSalesEvolution
      * contain the product are loaded.
      *
      * @param  literal-string  $expression
+     * @param  list<string>  $bucketBindings
      * @param  callable(string, int, int): void  $add
      */
-    private function addComposedRevenue(int $productId, string $expression, string $startDate, string $endDate, callable $add): void
+    private function addComposedRevenue(int $productId, string $expression, array $bucketBindings, string $startDate, string $endDate, callable $add): void
     {
-        $lines = DB::table('order_items AS items')
-            ->join('orders', 'orders.id', '=', 'items.order_id')
+        $lines = $this->businessDate->wherePeriod(
+            DB::table('order_items AS items')->join('orders', 'orders.id', '=', 'items.order_id'),
+            $startDate,
+            $endDate,
+        )
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
             ->whereNull('items.product_id')
             ->where('items.line_total', '>', 0)
-            ->whereBetween('orders.delivery_date', [$startDate, $endDate])
             ->whereExists(fn ($query) => $query
                 ->from('order_item_compositions AS part')
                 ->whereColumn('part.order_item_id', 'items.id')
                 ->where('part.product_id', $productId))
-            ->selectRaw("items.id, items.line_total, {$expression} AS bucket")
+            ->selectRaw("items.id, items.line_total, {$expression} AS bucket", $bucketBindings)
             ->get();
 
         if ($lines->isEmpty()) {

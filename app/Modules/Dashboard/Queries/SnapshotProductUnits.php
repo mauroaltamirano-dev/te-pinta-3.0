@@ -25,6 +25,8 @@ final readonly class SnapshotProductUnits
         OrderStatus::Delivered->value,
     ];
 
+    public function __construct(private OrderSalesBusinessDate $businessDate) {}
+
     /**
      * Ranked per-product units over confirmed, non-deleted orders in the given
      * delivery-date range (or all time when both dates are null). Each row:
@@ -34,14 +36,14 @@ final readonly class SnapshotProductUnits
     public function rankedSubquery(?string $startDate, ?string $endDate): Builder
     {
         $hasRange = $startDate !== null && $endDate !== null;
+        $inRange = fn (Builder $query): Builder => $this->businessDate->wherePeriod($query, (string) $startDate, (string) $endDate);
 
         $directItems = DB::table('order_items AS items')
             ->join('orders', 'orders.id', '=', 'items.order_id')
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
             ->whereNotNull('items.product_id')
-            ->when($hasRange, fn (Builder $query) => $query
-                ->whereBetween('orders.delivery_date', [$startDate, $endDate]))
+            ->when($hasRange, $inRange)
             ->selectRaw('items.product_id, items.product_name, items.order_id, items.units_count');
 
         $composedItems = DB::table('order_item_compositions AS compositions')
@@ -49,8 +51,7 @@ final readonly class SnapshotProductUnits
             ->join('orders', 'orders.id', '=', 'items.order_id')
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
-            ->when($hasRange, fn (Builder $query) => $query
-                ->whereBetween('orders.delivery_date', [$startDate, $endDate]))
+            ->when($hasRange, $inRange)
             ->selectRaw('compositions.product_id, compositions.product_name, items.order_id, compositions.quantity AS units_count');
 
         return DB::query()

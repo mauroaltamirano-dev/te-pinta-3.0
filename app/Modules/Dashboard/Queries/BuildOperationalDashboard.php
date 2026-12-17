@@ -36,6 +36,7 @@ final readonly class BuildOperationalDashboard
 
     public function __construct(
         private OrderBusinessDate $businessDate,
+        private OrderSalesBusinessDate $salesBusinessDate,
         private SnapshotProductUnits $productUnits,
         private BuildSalesEvolution $salesEvolution,
     ) {}
@@ -110,22 +111,27 @@ final readonly class BuildOperationalDashboard
 
     private function periodSummary(?string $startDate, ?string $endDate): stdClass
     {
-        return DB::table('orders')
-            ->whereNull('deleted_at')
-            ->when(
-                $startDate !== null && $endDate !== null,
-                fn (Builder $query) => $query->whereBetween('delivery_date', [$startDate, $endDate]),
-            )
-            ->selectRaw(<<<'SQL'
-                COALESCE(SUM(total) FILTER (WHERE status IN ('waiting', 'prepared', 'delivered')), 0) AS sales_total,
-                COALESCE(SUM(total) FILTER (WHERE status IN ('waiting', 'prepared', 'delivered') AND payment_status = 'paid'), 0) AS collected_total,
-                COUNT(*) FILTER (WHERE status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered')) AS orders_count,
-                COUNT(*) FILTER (WHERE status IN ('waiting', 'prepared', 'delivered') AND payment_status = 'unpaid') AS unpaid_count,
-                COUNT(*) FILTER (WHERE status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered') AND delivery_type = 'delivery') AS delivery_orders_count,
-                COUNT(*) FILTER (WHERE status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered') AND delivery_type = 'pickup') AS pickup_orders_count,
-                MIN(delivery_date) FILTER (WHERE status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered')) AS start_date,
-                MAX(delivery_date) FILTER (WHERE status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered')) AS end_date
-                SQL)
+        $salesDate = $this->salesBusinessDate->expression();
+        $tz = $this->salesBusinessDate->bindings();
+
+        $query = $this->salesBusinessDate->leftJoin(DB::table('orders'))
+            ->whereNull('orders.deleted_at');
+
+        if ($startDate !== null && $endDate !== null) {
+            $query->whereRaw($salesDate.' BETWEEN ? AND ?', [...$tz, $startDate, $endDate]);
+        }
+
+        return $query
+            ->selectRaw(<<<SQL
+                COALESCE(SUM(orders.total) FILTER (WHERE orders.status IN ('waiting', 'prepared', 'delivered')), 0) AS sales_total,
+                COALESCE(SUM(orders.total) FILTER (WHERE orders.status IN ('waiting', 'prepared', 'delivered') AND orders.payment_status = 'paid'), 0) AS collected_total,
+                COUNT(*) FILTER (WHERE orders.status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered')) AS orders_count,
+                COUNT(*) FILTER (WHERE orders.status IN ('waiting', 'prepared', 'delivered') AND orders.payment_status = 'unpaid') AS unpaid_count,
+                COUNT(*) FILTER (WHERE orders.status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered') AND orders.delivery_type = 'delivery') AS delivery_orders_count,
+                COUNT(*) FILTER (WHERE orders.status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered') AND orders.delivery_type = 'pickup') AS pickup_orders_count,
+                MIN({$salesDate}) FILTER (WHERE orders.status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered')) AS start_date,
+                MAX({$salesDate}) FILTER (WHERE orders.status IN ('pending_confirmation', 'waiting', 'prepared', 'delivered')) AS end_date
+                SQL, [...$tz, ...$tz])
             ->firstOrFail();
     }
 
@@ -146,10 +152,12 @@ final readonly class BuildOperationalDashboard
     /** @return array<string, int> */
     private function conditionUnitCounts(string $startDate, string $endDate): array
     {
-        return DB::table('order_items')
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+        return $this->salesBusinessDate->wherePeriod(
+            DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id'),
+            $startDate,
+            $endDate,
+        )
             ->whereNull('orders.deleted_at')
-            ->whereBetween('orders.delivery_date', [$startDate, $endDate])
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
             ->selectRaw('orders.condition, COALESCE(SUM(order_items.units_count), 0) AS units_count')
             ->groupBy('orders.condition')

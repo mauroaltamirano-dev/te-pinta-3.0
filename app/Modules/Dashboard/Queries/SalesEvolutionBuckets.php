@@ -14,28 +14,50 @@ use Carbon\CarbonImmutable;
  * zero-filled key list in one place stops the two readers from drifting.
  *
  * It computes no totals and reads nothing; callers group by {@see columnExpression}
- * and project onto {@see keys}. Read-only.
+ * and project onto {@see keys}. Date-based buckets (`all`, per day) key off the
+ * derived sales business date ({@see OrderSalesBusinessDate}) so dine-in orders
+ * without a `delivery_date` bucket at their real sales date rather than being
+ * dropped; callers must left-join `table_sessions` accordingly. The `today`
+ * bucket keys off the delivery period (a schedule sub-grouping), unchanged.
+ * Read-only.
  */
 final readonly class SalesEvolutionBuckets
 {
+    public function __construct(private OrderSalesBusinessDate $businessDate) {}
+
     /**
-     * SQL expression that maps an order row to its bucket key, over the given
-     * `delivery_date` / `delivery_period` columns (qualify them when joining).
+     * SQL expression that maps an order row to its bucket key. Date buckets use
+     * the sales business date expression (which references `orders` and
+     * `table_sessions`, left-joined by the caller, and carries the time-zone
+     * placeholders bound by {@see columnBindings()}); the `today` bucket uses the
+     * given delivery-period column (qualify it when joining).
      *
-     * @param  literal-string  $deliveryDateColumn
      * @param  literal-string  $deliveryPeriodColumn
      * @return literal-string
      */
     public function columnExpression(
         DashboardPeriod $period,
-        string $deliveryDateColumn = 'delivery_date',
         string $deliveryPeriodColumn = 'delivery_period',
     ): string {
+        $salesDate = $this->businessDate->expression();
+
         return match ($period) {
             DashboardPeriod::Today => $deliveryPeriodColumn,
-            DashboardPeriod::All => "TO_CHAR({$deliveryDateColumn}, 'YYYY-MM')",
-            default => "{$deliveryDateColumn}::text",
+            DashboardPeriod::All => "TO_CHAR({$salesDate}, 'YYYY-MM')",
+            default => "({$salesDate})::text",
         };
+    }
+
+    /**
+     * Bindings for one occurrence of {@see columnExpression()} in a select or
+     * group-by clause: the time-zone bindings for date buckets, none for `today`
+     * (which keys off the delivery period, not the business date).
+     *
+     * @return list<string>
+     */
+    public function columnBindings(DashboardPeriod $period): array
+    {
+        return $period === DashboardPeriod::Today ? [] : $this->businessDate->bindings();
     }
 
     /**
