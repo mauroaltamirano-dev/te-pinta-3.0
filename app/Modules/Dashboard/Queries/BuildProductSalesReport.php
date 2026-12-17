@@ -35,7 +35,10 @@ final readonly class BuildProductSalesReport
         OrderStatus::Delivered->value,
     ];
 
-    public function __construct(private SnapshotProductUnits $productUnits) {}
+    public function __construct(
+        private SnapshotProductUnits $productUnits,
+        private OrderSalesBusinessDate $businessDate,
+    ) {}
 
     /**
      * Ordered by revenue desc, then units desc, then name, then id.
@@ -100,13 +103,14 @@ final readonly class BuildProductSalesReport
      */
     private function revenueByProduct(?string $startDate, ?string $endDate): array
     {
+        $inRange = fn (Builder $query): Builder => $this->businessDate->wherePeriod($query, (string) $startDate, (string) $endDate);
+
         $revenue = DB::table('order_items AS items')
             ->join('orders', 'orders.id', '=', 'items.order_id')
             ->whereNull('orders.deleted_at')
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
             ->whereNotNull('items.product_id')
-            ->when($this->hasRange($startDate, $endDate), fn (Builder $query) => $query
-                ->whereBetween('orders.delivery_date', [$startDate, $endDate]))
+            ->when($this->hasRange($startDate, $endDate), $inRange)
             ->selectRaw('items.product_id, COALESCE(SUM(items.line_total), 0) AS revenue')
             ->groupBy('items.product_id')
             ->get()
@@ -119,8 +123,7 @@ final readonly class BuildProductSalesReport
             ->whereIn('orders.status', self::CONFIRMED_STATUSES)
             ->whereNull('items.product_id')
             ->where('items.line_total', '>', 0)
-            ->when($this->hasRange($startDate, $endDate), fn (Builder $query) => $query
-                ->whereBetween('orders.delivery_date', [$startDate, $endDate]))
+            ->when($this->hasRange($startDate, $endDate), $inRange)
             ->select(['items.id', 'items.line_total'])
             ->get();
 
