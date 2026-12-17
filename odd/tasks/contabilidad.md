@@ -28,11 +28,20 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
 - **S6** Clear separation of truth: ventas (order snapshots) vs caja/ingresos (Management ledger)
   are different and can legitimately differ (FINANCE.md: "Dashboard sales are order-based, not
   ledger-based"); the page must label each so they are never conflated.
-- **S7 (9c, high risk)** Cierre operario: a PERIOD CUT that keeps all history. Freeze through a
-  date and start a new accounting period with opening balances carried forward; totals "arrancan de
-  cero" from the cut, but nothing is deleted (the ledger is immutable; reuse `opening` transactions
-  and period opening/closing sums). Decided semantics: period cut that keeps history (not a wipe,
-  not an archive-and-hide).
+- **S7 (9c, high risk)** Cierre operario: a PERIOD CUT that keeps all history, redefined as a pure
+  ACCOUNTING MARKER (see L7, supersedes the earlier opening-carry-forward wording). Confirmed
+  semantics: (1) **Marker only** — the close writes NOTHING to the money ledger and never resets
+  wallet balances (balances stay cumulative = real money); it is a recorded cutoff and reports count
+  "since the last close". Do NOT create opening/ledger transactions. (2) **Reopenable** — the latest
+  close can be reopened (recorded: who/when); reopening makes the previous close the active boundary
+  again (or all-time if none remains). (3) **Accounting marker only** — it does NOT block editing
+  orders or finances before the cutoff; nothing operational is frozen; it is purely the
+  period-start for reporting. The cutoff is a BUSINESS DATE aligned with `OrderSalesBusinessDate` /
+  `effective_date`. A "desde el último cierre" period becomes the DEFAULT of both Contabilidad
+  (Accounting + `ResolveAccountingRange`) and the Management financial summary (active close cutoff,
+  or all-time when none); existing periods (today/week/month/custom) keep working and selectable and
+  ignore the close. New additive, reversible table `operational_closes`; immutable except the reopen
+  fields; no hard delete.
 
 ## Tasks
 
@@ -52,10 +61,34 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
     `5155bb8` Accounting per-product composition + controller + route + test (S2-S4); `2d5e6e7`
     drill-down page + cross-links (9a rows + product single page).
   - S7/cierre operario NOT in this slice (T9c).
-- **T9c** S7 — operational close (period cut). High risk (financial, touches the ledger period
-  model). Design-first with explicit user approval before code. Route: 9c (after 9a/9b).
+- **T9c** S7 — operational close (period cut), redefined as a pure accounting marker (L7). High risk
+  (item 1 new table + item 3 shared reporting contract + item 6 financial). Design approved by the
+  user (L7). Route: 9c (after 9a/9b). Scope: additive reversible `operational_closes` migration;
+  model + CreateOperationalClose/ReopenLatestOperationalClose actions gated on the finance permission
+  with explicit UI confirm; a shared "since last close" default period consumed by Accounting
+  (`ResolveAccountingRange`) and the Management financial summary; a "Cierre operario" UI surface
+  (current open period, cerrar período, history, reopen latest); FINANCE.md + ARCHITECTURE.md docs.
+  NO ledger writes, NO balance reset, NO order/operation changes.
 
 ## Log
+
+- **L7** User decision (verbatim): "Cierre operario = a period CUT that keeps all history. CONFIRMED
+  decisions: 1. MARKER ONLY — the close writes NOTHING to the money ledger and never resets wallet
+  balances (balances stay cumulative = real money). It is a recorded cutoff; reports count 'since the
+  last close'. Do NOT create opening/ledger transactions. 2. REOPENABLE — the latest close can be
+  reopened (recorded: who/when). Reopening makes the previous close the active boundary again (or
+  all-time if none remains). 3. ACCOUNTING MARKER ONLY — it does NOT block editing orders or finances
+  before the cutoff. Nothing operational is frozen; it is purely the period-start for reporting." This
+  supersedes the opening-carry-forward wording in the original S7/L2: there is NO opening transaction
+  and NO balance reset. New table `operational_closes` (id, restaurant_id, cutoff business date,
+  closed_by, optional note, reopened_at/reopened_by nullable, timestamps); additive reversible
+  migration; immutable except reopen fields; no hard delete. Actions gated by the finance permission
+  (confirm the exact gate against how Management/Accounting gate before choosing), with an explicit UI
+  confirm (reversible, so not a destructive-token flow). A shared "desde el último cierre" default
+  period for Accounting (`ResolveAccountingRange`) and the Management financial summary: default `from`
+  = active close cutoff, or all-time when no active close; today/week/month/custom stay selectable and
+  ignore the close. Risk: item 1 (new table) + item 3 (shared reporting contract) + item 6 (financial).
+  HIGH; test-first, thorough.
 
 - **L6** T9b delivered read-only. New route `GET /admin/accounting/products/{product}`
   (`finance.view`, Inertia `admin/accounting/product`). `Accounting\Queries\BuildProductAccountingReport`
