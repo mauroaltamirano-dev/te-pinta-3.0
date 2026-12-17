@@ -85,6 +85,16 @@ Added only (no row rewritten beyond a backfill of the new columns): `2026_12_10_
 `price_type` governs the product form and restricts new products; it never re-prices or rewrites existing products, which keep their own `pricing_family` (the pricing source of truth). The `pizza` price type reuses the existing staff half-pizza linking (`products.pizza_whole_product_id` + the `combined_pizza` order line); this slice adds no new price tier, order snapshot `pricing_mode`, or half-recipe consumption. Tags stay global entities; `category_tag` only gates which tags appear on and can be assigned to a category's products. Both migrations roll back by dropping what they added.
 
 
+## Operational close
+
+Added only (no existing table or row changes): `2026_12_18_000000_create_operational_closes.php`. Every row carries `restaurant_id` from `app.current_restaurant_id`.
+
+| Table | Holds | Invariants |
+| --- | --- | --- |
+| `operational_closes` | A recorded accounting period cut (**cierre operario**): `cutoff_date` (business date = first day of the open period), `note`, `closed_by`, and nullable `reopened_at`/`reopened_by` | `operational_closes_reopen_valid` ties `reopened_at` and `reopened_by` together; `note` is null or non-blank; partial unique `operational_closes_active_cutoff_unique` forbids two active closes on the same date; rows are immutable except the reopen fields and are never deleted (trigger `operational_closes_guard`, which also makes a reopen final) |
+
+The close is a reporting marker only: it writes nothing to the ledger and never changes balances ([FINANCE.md](FINANCE.md#operational-close-cierre-operario)). Foreign keys to `users` are `RESTRICT`. Rollback refuses once any close exists; migrate forward instead.
+
 ## Deletion and restoration
 
 - `orders` and `customers` use soft deletion (`deleted_at`). There is no force-delete route. Restoring reuses the same row, ID, snapshots and revisions.
