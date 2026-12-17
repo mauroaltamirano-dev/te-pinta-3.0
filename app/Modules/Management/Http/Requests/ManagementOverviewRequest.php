@@ -5,6 +5,7 @@ namespace App\Modules\Management\Http\Requests;
 use App\Modules\Management\Enums\FinancialTransactionType;
 use App\Modules\Management\Enums\ManagementOutflowType;
 use App\Modules\Management\Models\FinancialTransaction;
+use App\Modules\Management\Queries\ResolveSinceCloseLedgerRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,7 @@ final class ManagementOverviewRequest extends FormRequest
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
-        $periods = ['today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
+        $periods = ['since_close', 'today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
 
         return [
             'section' => ['nullable', Rule::in(['panorama', 'operations', 'wallets', 'movements'])],
@@ -39,8 +40,12 @@ final class ManagementOverviewRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $today = CarbonImmutable::today(config('orders.timezone'));
-        $period = $this->period('period', 'from', 'to', '30_days');
-        [$from, $to] = $this->range($period, 'from', 'to', $today);
+        // Default summary period is "desde el último cierre": the active operational close cutoff,
+        // or all-time when there is none. The history list keeps its own last-7-days default.
+        $period = $this->period('period', 'from', 'to', 'since_close');
+        [$from, $to] = $period === 'since_close'
+            ? app(ResolveSinceCloseLedgerRange::class)->execute($today)
+            : $this->range($period, 'from', 'to', $today);
         // Existing links with only from/to historically scoped both lists and totals.
         $legacyRange = ! $this->has('period') && $this->hasAny(['from', 'to']) && ! $this->hasAny(['history_period', 'history_from', 'history_to']);
         $historyPeriod = $legacyRange ? 'custom' : $this->period('history_period', 'history_from', 'history_to', '7_days');

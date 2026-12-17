@@ -23,7 +23,7 @@ final class ProductAccountingController
         $filters = $request->validate([
             'period' => ['nullable', Rule::enum(DashboardPeriod::class)],
         ]);
-        $period = DashboardPeriod::from($filters['period'] ?? DashboardPeriod::Month->value);
+        $period = DashboardPeriod::from($filters['period'] ?? DashboardPeriod::SinceClose->value);
 
         return Inertia::render('admin/accounting/product', [
             'report' => fn (): array => $report->execute($product->id, $product->name, $period),

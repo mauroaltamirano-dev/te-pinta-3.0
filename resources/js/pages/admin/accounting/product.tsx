@@ -49,6 +49,14 @@ export default function AccountingProduct({
                     <PeriodSelector
                         value={report.period}
                         onChange={selectPeriod}
+                        periods={[
+                            'since_close',
+                            'today',
+                            'week',
+                            'month',
+                            'all',
+                        ]}
+                        ariaLabel="Período del producto"
                     />
                 </header>
 

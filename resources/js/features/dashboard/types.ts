@@ -7,7 +7,8 @@ import type {
     PaymentStatus,
 } from '@/features/orders/types';
 
-export type DashboardPeriod = 'today' | 'week' | 'month' | 'all';
+export type DashboardPeriod =
+    'today' | 'week' | 'month' | 'all' | 'since_close';
 
 export interface DashboardOrder {
     id: string;
