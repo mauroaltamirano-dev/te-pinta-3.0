@@ -69,6 +69,25 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
   (`ResolveAccountingRange`) and the Management financial summary; a "Cierre operario" UI surface
   (current open period, cerrar período, history, reopen latest); FINANCE.md + ARCHITECTURE.md docs.
   NO ledger writes, NO balance reset, NO order/operation changes.
+  - Commits (`feat/operational-close`): `510974b` operational_closes table (additive, reversible) +
+    model + CreateOperationalClose/ReopenLatestOperationalClose + ResolveActiveClose + DB-immutability
+    tests (high-risk item 1 isolated in its own commit); `8ba87f0` shared "desde el último cierre"
+    default period (DashboardPeriod::SinceClose + ResolveAccountingRange + ResolveSinceCloseLedgerRange
+    + Accounting/Management defaults + period selector), with the differential that no-close == pre-slice
+    all-time (high-risk item 3, shared reporting contract). Decided cutoff semantics: cutoff_date =
+    first business date of the open period = default `from` (inclusive); sales/effective_date >= cutoff
+    count in the open period, < cutoff are closed. Gate confirmed: view = finance.view, close/reopen =
+    finance.manage; `d5e2187` Cierre operario UI surface (OperationalCloseController + StoreOperationalCloseRequest
+    + BuildOperationalCloseOverview + routes gated finance.view/finance.manage; page, confirm dialogs,
+    history, reopen; period filter "Desde el cierre" option; 6 HTTP permission/flow tests + node nav);
+    `6401d90` docs (FINANCE.md marker concept + balances not reset, DATABASE.md table, ARCHITECTURE.md seam).
+  - Verification: focused phpunit via ephemeral throwaway postgres (image tepinta-test:php84, no project
+    secret touched) — OperationalCloseTest (9), OperationalCloseRangeTest (4), OperationalCloseSurfaceTest
+    (6) green; regression tests/Feature/Accounting+Management+Dashboard green (2283 assertions, 0 fail;
+    one transient non-reproducing 500 flake on container warmup, re-ran clean and isolated pass).
+    phpstan OK, pint OK, tsc OK, eslint OK, prettier OK, vite build OK, node management-navigation 4/4.
+    The cosmetic `file_get_contents(.env)` WARN is the ephemeral container's missing local env file,
+    not a failure. Not pushed — push/PR/deploy left to the user.
 
 ## Log
 
