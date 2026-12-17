@@ -46,11 +46,37 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
   - S7/cierre operario NOT in this slice (T9c).
 - **T9b** S2-S4 — per-product drill-down (one product: its sales history, its purchase history,
   its cost/profit over time), reachable from 9a and ideally linked from the single product page
-  (Slice 3). Route: 9b (after 9a).
+  (Slice 3). Route: 9b (after 9a). **Done** (see L6).
+  - Commits (`feat/accounting-product-drilldown`): `1cf61dc` share sales-evolution bucketing +
+    per-product series (S2/S5); `b5b3c2a` scope purchase/COGS read models per product (S3/S4);
+    `5155bb8` Accounting per-product composition + controller + route + test (S2-S4); `2d5e6e7`
+    drill-down page + cross-links (9a rows + product single page).
+  - S7/cierre operario NOT in this slice (T9c).
 - **T9c** S7 — operational close (period cut). High risk (financial, touches the ledger period
   model). Design-first with explicit user approval before code. Route: 9c (after 9a/9b).
 
 ## Log
+
+- **L6** T9b delivered read-only. New route `GET /admin/accounting/products/{product}`
+  (`finance.view`, Inertia `admin/accounting/product`). `Accounting\Queries\BuildProductAccountingReport`
+  composes, per period and per product: sales over time (units + revenue, via new
+  `Dashboard\Queries\BuildProductSalesEvolution` reusing the extracted `SalesEvolutionBuckets`
+  bucketing — no duplicated unit/revenue formula), the purchases of the product's
+  consumption-component items (product→items mapping via `Inventory\Queries\ProductInventoryOverview`;
+  `BuildProductPurchaseReport` gained optional item-id scoping), and historical COGS + derived profit
+  (`BuildProductCogsReport` gained optional product scoping). Ventas (snapshots) stay labelled distinct
+  from caja (ledger, not per product); COGS stays labelled derived analytical, not a financial fact;
+  the item mapping is named explicitly on the page. Linked from each 9a row and from the product
+  single page (gated on `finance.view`). Risk: none (read-only cross-module composition; no writes,
+  schema or ledger). Verification (ephemeral throwaway postgres, no project secret touched): new
+  `ProductAccountingPageTest` (3 tests) green; regression green — `tests/Feature/Accounting`,
+  `tests/Feature/Dashboard` (incl. `OperationalDashboardTest` fixed query counts + exact shapes after
+  the bucketing extraction), `ProductSinglePageTest`, `ProductPurchaseReportTest`, `ProductCogsReportTest`
+  (29 passed / 357 assertions); phpstan OK; pint OK; tsc OK; eslint OK; prettier OK; `vite build` OK;
+  node `admin-navigation` + `management-navigation` OK. Pre-existing unrelated failure (not introduced
+  here): node `presentation-sources` "money formatted by lib/format.ts only" flags
+  `features/products/components/dozen-price.tsx` (commit `005499f`), which this slice does not touch.
+  Not pushed — push/PR/deploy left to the user.
 
 - **L5** T9a delivered read-only (5 reviewable commits above). Verification (all green) via an
   ephemeral throwaway postgres container (no project secret touched): phpunit 18 passed / 217

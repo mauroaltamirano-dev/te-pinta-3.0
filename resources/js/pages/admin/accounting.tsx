@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import type { AccountingPageProps } from '@/features/accounting/types';
 import { PeriodSelector } from '@/features/dashboard/components/period-selector';
@@ -196,7 +196,12 @@ function SalesTable({
                         className="border-t border-admin-border/60"
                     >
                         <td className="py-2 text-admin-text-primary">
-                            {row.name}
+                            <Link
+                                href={`/admin/accounting/products/${row.product_id}`}
+                                className="text-admin-accent-text underline underline-offset-2"
+                            >
+                                {row.name}
+                            </Link>
                         </td>
                         <td className="py-2 text-right text-admin-text-secondary tabular-nums">
                             {row.units_count}
@@ -284,7 +289,12 @@ function ProfitTable({
                         className="border-t border-admin-border/60"
                     >
                         <td className="py-2 text-admin-text-primary">
-                            {row.name}
+                            <Link
+                                href={`/admin/accounting/products/${row.product_id}`}
+                                className="text-admin-accent-text underline underline-offset-2"
+                            >
+                                {row.name}
+                            </Link>
                             {row.cost_incomplete ? (
                                 <span className="ml-2 text-xs text-admin-text-secondary">
                                     (costo incompleto)

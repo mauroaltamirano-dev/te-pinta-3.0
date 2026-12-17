@@ -34,6 +34,7 @@ type Alert = {
 
 type Props = {
     product: { id: number; name: string };
+    can_view_accounting: boolean;
     consumption: {
         configured: boolean;
         mode: 'consume' | 'no_inventory' | null;
@@ -90,6 +91,7 @@ function salesStockLabel(kind: string, units: string | null): string {
 
 export default function ProductShow({
     product,
+    can_view_accounting,
     consumption,
     sales_stock,
     recipes,
@@ -112,6 +114,15 @@ export default function ProductShow({
                 <p className="text-sm text-admin-text-secondary">
                     {salesStockLabel(sales_stock.kind, sales_stock.units)}
                 </p>
+                {can_view_accounting && (
+                    <Link
+                        href={`/admin/accounting/products/${product.id}`}
+                        className="flex items-center gap-1 text-sm text-admin-accent-text underline underline-offset-2"
+                    >
+                        Ver contabilidad del producto
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </Link>
+                )}
             </div>
 
             {alerts.length > 0 && (

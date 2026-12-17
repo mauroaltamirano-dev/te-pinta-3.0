@@ -23,11 +23,13 @@ use stdClass;
 final readonly class BuildProductCogsReport
 {
     /**
-     * Ordered by COGS desc, then name, then product id.
+     * Ordered by COGS desc, then name, then product id. Pass `$productId` to scope
+     * the report to a single product (the per-product drill-down); `null` covers
+     * every product that consumed stock in the period.
      *
      * @return array<int, array{product_id: int, name: string, cogs_total: int, cost_incomplete: bool}>
      */
-    public function execute(?string $startDate = null, ?string $endDate = null): array
+    public function execute(?string $startDate = null, ?string $endDate = null, ?int $productId = null): array
     {
         $components = DB::table('order_inventory_consumption_components AS components')
             ->join('order_inventory_consumptions AS consumptions', 'consumptions.id', '=', 'components.order_inventory_consumption_id')
@@ -36,6 +38,8 @@ final readonly class BuildProductCogsReport
                 ->whereColumn('reversals.order_inventory_consumption_id', 'consumptions.id'))
             ->when($startDate !== null && $endDate !== null, fn (Builder $query) => $query
                 ->whereBetween('consumptions.effective_date', [$startDate, $endDate]))
+            ->when($productId !== null, fn (Builder $query) => $query
+                ->where('components.product_id', $productId))
             ->selectRaw('components.product_id, components.product_name_snapshot, components.allocated_cost, consumptions.effective_date, components.id');
 
         $ranked = DB::query()

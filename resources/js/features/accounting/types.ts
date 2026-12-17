@@ -52,3 +52,40 @@ export interface AccountingReport {
 export interface AccountingPageProps {
     report: AccountingReport;
 }
+
+export interface ProductSalesBucket {
+    bucket: string;
+    units_count: number;
+    revenue_total: number;
+}
+
+export interface ProductAccountingReport {
+    product: {
+        id: number;
+        name: string;
+    };
+    period: DashboardPeriod;
+    range: {
+        start_date: string;
+        end_date: string;
+    };
+    sales: {
+        units_count: number;
+        revenue_total: number;
+        evolution: ProductSalesBucket[];
+    };
+    purchases: {
+        mapping: Array<{ item_id: number; item_name: string }>;
+        items: AccountingItemPurchases[];
+        total_spend: number;
+    };
+    cost: {
+        cogs_total: number;
+        cost_incomplete: boolean;
+        profit_total: number;
+    };
+}
+
+export interface ProductAccountingPageProps {
+    report: ProductAccountingReport;
+}

@@ -20,12 +20,20 @@ use stdClass;
 final readonly class BuildProductPurchaseReport
 {
     /**
-     * Ordered by spend desc, then quantity desc, then name, then item id.
+     * Ordered by spend desc, then quantity desc, then name, then item id. Pass
+     * `$inventoryItemIds` to scope the listing to a specific set of items (the
+     * per-product drill-down maps a product to its consumption-component items);
+     * an empty array yields no rows, `null` covers every purchased item.
      *
+     * @param  list<int>|null  $inventoryItemIds
      * @return array<int, array{inventory_item_id: int, item_name: string, purchase_count: int, base_quantity: string, base_unit_code: string, total_spend: int}>
      */
-    public function execute(?string $startDate = null, ?string $endDate = null): array
+    public function execute(?string $startDate = null, ?string $endDate = null, ?array $inventoryItemIds = null): array
     {
+        if ($inventoryItemIds === []) {
+            return [];
+        }
+
         $lines = DB::table('purchase_lines AS lines')
             ->join('purchases', 'purchases.id', '=', 'lines.purchase_id')
             ->whereNotExists(fn (Builder $query) => $query
@@ -33,6 +41,8 @@ final readonly class BuildProductPurchaseReport
                 ->whereColumn('reversals.purchase_id', 'purchases.id'))
             ->when($startDate !== null && $endDate !== null, fn (Builder $query) => $query
                 ->whereBetween('purchases.effective_date', [$startDate, $endDate]))
+            ->when($inventoryItemIds !== null, fn (Builder $query) => $query
+                ->whereIn('lines.inventory_item_id', $inventoryItemIds))
             ->selectRaw('lines.inventory_item_id, lines.item_name, lines.base_quantity, lines.base_unit_code, lines.line_total, purchases.effective_date, lines.id');
 
         $ranked = DB::query()
