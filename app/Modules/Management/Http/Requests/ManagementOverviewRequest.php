@@ -20,7 +20,10 @@ final class ManagementOverviewRequest extends FormRequest
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
-        $periods = ['since_close', 'today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
+        // The summary period supports "desde el último cierre"; the movements history does not and
+        // must reject it rather than silently resolving it to another window.
+        $summaryPeriods = ['since_close', 'today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
+        $historyPeriods = ['today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
 
         return [
             'section' => ['nullable', Rule::in(['panorama', 'operations', 'wallets', 'movements'])],
@@ -28,8 +31,8 @@ final class ManagementOverviewRequest extends FormRequest
             'wallet_id' => ['nullable', 'integer', Rule::exists('wallets', 'id')],
             'type' => ['nullable', Rule::in([...array_column(FinancialTransactionType::cases(), 'value'), ...array_column(ManagementOutflowType::cases(), 'value')])],
             'category_id' => ['nullable', 'integer', Rule::exists('management_outflow_categories', 'id')],
-            'period' => ['required', Rule::in($periods)],
-            'history_period' => ['required', Rule::in($periods)],
+            'period' => ['required', Rule::in($summaryPeriods)],
+            'history_period' => ['required', Rule::in($historyPeriods)],
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
             'history_from' => ['required', 'date_format:Y-m-d'],

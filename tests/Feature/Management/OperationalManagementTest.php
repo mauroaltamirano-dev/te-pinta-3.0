@@ -94,7 +94,7 @@ final class OperationalManagementTest extends TestCase
 
     public static function invalidPeriods(): array
     {
-        return [['period=invalid', 'period'], ['history_period=invalid', 'history_period'], ['period=custom&from=2026-08-26&to=2026-08-25', 'to'], ['history_period=custom&history_from=2026-08-26&history_to=2026-08-25', 'history_to'], ['from=not-a-date', 'from']];
+        return [['period=invalid', 'period'], ['history_period=invalid', 'history_period'], ['history_period=since_close', 'history_period'], ['period=custom&from=2026-08-26&to=2026-08-25', 'to'], ['history_period=custom&history_from=2026-08-26&history_to=2026-08-25', 'history_to'], ['from=not-a-date', 'from']];
     }
 
     public function test_custom_reporting_and_history_ranges_are_independent_and_filters_do_not_change_totals(): void
