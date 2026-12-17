@@ -91,6 +91,18 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
 
 ## Log
 
+- **L8** Independent verification (gentle-ai-verify, read-only) found one real regression: the shared
+  period allowlist made `history_period=since_close` validate and then silently resolve to the calendar
+  month. Fixed in `c0bfe2f` by splitting the summary vs history allowlists so the movements history
+  rejects `since_close` (it is a summary-only default), pinned by an added invalid-period case. The
+  verifier's other notes were scratch-environment artifacts identical on baseline (19 missing generated
+  Wayfinder modules, 5 pre-existing import-order lint errors) and PHP 8.5 vs the container's 8.4; in the
+  project workspace tsc/eslint/prettier/build pass. The transient HTTP 500 was confirmed not attributable
+  to the new code (`ResolveSinceCloseLedgerRange` has no lock; `CreateOperationalClose`'s advisory lock is
+  transaction-scoped) and did not reproduce across repeated runs. Final: phpunit Accounting+Management+
+  Dashboard green (2286 assertions), Management re-run x2 clean, phpstan/pint/tsc/eslint/prettier/vite
+  build/node-nav green. Not pushed.
+
 - **L7** User decision (verbatim): "Cierre operario = a period CUT that keeps all history. CONFIRMED
   decisions: 1. MARKER ONLY — the close writes NOTHING to the money ledger and never resets wallet
   balances (balances stay cumulative = real money). It is a recorded cutoff; reports count 'since the
