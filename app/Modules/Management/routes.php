@@ -3,11 +3,15 @@
 use App\Modules\Management\Http\Controllers\ManagementAttachmentController;
 use App\Modules\Management\Http\Controllers\ManagementAuditController;
 use App\Modules\Management\Http\Controllers\ManagementController;
+use App\Modules\Management\Http\Controllers\OperationalCloseController;
 use App\Modules\Management\Http\Controllers\PurchaseController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/management', [ManagementController::class, 'index'])->middleware('can:finance.view')->name('management.index');
 Route::get('/management/audit', ManagementAuditController::class)->middleware('can:finance.view')->name('management.audit.index');
+Route::get('/management/operational-close', [OperationalCloseController::class, 'index'])->middleware('can:finance.view')->name('management.operational-close.index');
+Route::post('/management/operational-close', [OperationalCloseController::class, 'store'])->middleware('can:finance.manage')->name('management.operational-close.store');
+Route::post('/management/operational-close/reopen', [OperationalCloseController::class, 'reopen'])->middleware('can:finance.manage')->name('management.operational-close.reopen');
 Route::post('/management/wallets', [ManagementController::class, 'storeWallet'])->middleware('can:finance.manage')->name('management.wallets.store');
 Route::patch('/management/wallets/{wallet}', [ManagementController::class, 'updateWallet'])->middleware('can:finance.manage')->name('management.wallets.update');
 Route::post('/management/wallets/{wallet}/archive', [ManagementController::class, 'archiveWallet'])->middleware('can:finance.manage')->name('management.wallets.archive');
