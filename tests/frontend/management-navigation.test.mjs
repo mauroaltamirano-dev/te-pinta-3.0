@@ -16,6 +16,7 @@ test('Gestión sections are Panorama, Movimientos, Billeteras, Compras and Audit
         ['Billeteras', '/admin/management?section=wallets'],
         ['Compras', '/admin/management/purchases'],
         ['Auditoría', '/admin/management/audit'],
+        ['Cierre operario', '/admin/management/operational-close'],
     ]);
 });
 
@@ -35,6 +36,7 @@ test('ledger sections keep the reporting filters of the current page', () => {
         ],
         ['Compras', '/admin/management/purchases'],
         ['Auditoría', '/admin/management/audit'],
+        ['Cierre operario', '/admin/management/operational-close'],
     ]);
     assert.equal(
         managementSectionHref(
@@ -74,6 +76,10 @@ test('the current section follows the page, and Registrar operación is not a ta
         '/admin/management/purchases',
     );
     assert.equal(current('/admin/management/audit'), '/admin/management/audit');
+    assert.equal(
+        current('/admin/management/operational-close'),
+        '/admin/management/operational-close',
+    );
     assert.ok(
         !tabs('/admin/management').some(
             ([label]) => label === 'Registrar operación',

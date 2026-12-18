@@ -81,8 +81,10 @@ final class ProductAccountingPageTest extends TestCase
 
         $this->travelTo(CarbonImmutable::parse('2026-08-19 15:00:00'));
 
+        // Request the month explicitly: the default period is now "desde el último cierre", so this
+        // test pins the calendar month to keep exercising period filtering (July must be excluded).
         $response = $this->actingAs(User::factory()->withRole(Role::Accountant)->create())
-            ->get(route('admin.accounting.product', ['product' => $product->id]));
+            ->get(route('admin.accounting.product', ['product' => $product->id, 'period' => 'month']));
 
         $response->assertOk();
         $report = $response->viewData('page')['props']['report'];

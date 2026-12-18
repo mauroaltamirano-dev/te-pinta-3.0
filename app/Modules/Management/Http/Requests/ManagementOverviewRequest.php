@@ -5,6 +5,7 @@ namespace App\Modules\Management\Http\Requests;
 use App\Modules\Management\Enums\FinancialTransactionType;
 use App\Modules\Management\Enums\ManagementOutflowType;
 use App\Modules\Management\Models\FinancialTransaction;
+use App\Modules\Management\Queries\ResolveSinceCloseLedgerRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,10 @@ final class ManagementOverviewRequest extends FormRequest
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
-        $periods = ['today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
+        // The summary period supports "desde el último cierre"; the movements history does not and
+        // must reject it rather than silently resolving it to another window.
+        $summaryPeriods = ['since_close', 'today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
+        $historyPeriods = ['today', '7_days', '30_days', 'this_month', 'previous_month', 'custom'];
 
         return [
             'section' => ['nullable', Rule::in(['panorama', 'operations', 'wallets', 'movements'])],
@@ -27,8 +31,8 @@ final class ManagementOverviewRequest extends FormRequest
             'wallet_id' => ['nullable', 'integer', Rule::exists('wallets', 'id')],
             'type' => ['nullable', Rule::in([...array_column(FinancialTransactionType::cases(), 'value'), ...array_column(ManagementOutflowType::cases(), 'value')])],
             'category_id' => ['nullable', 'integer', Rule::exists('management_outflow_categories', 'id')],
-            'period' => ['required', Rule::in($periods)],
-            'history_period' => ['required', Rule::in($periods)],
+            'period' => ['required', Rule::in($summaryPeriods)],
+            'history_period' => ['required', Rule::in($historyPeriods)],
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
             'history_from' => ['required', 'date_format:Y-m-d'],
@@ -39,8 +43,12 @@ final class ManagementOverviewRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $today = CarbonImmutable::today(config('orders.timezone'));
-        $period = $this->period('period', 'from', 'to', '30_days');
-        [$from, $to] = $this->range($period, 'from', 'to', $today);
+        // Default summary period is "desde el último cierre": the active operational close cutoff,
+        // or all-time when there is none. The history list keeps its own last-7-days default.
+        $period = $this->period('period', 'from', 'to', 'since_close');
+        [$from, $to] = $period === 'since_close'
+            ? app(ResolveSinceCloseLedgerRange::class)->execute($today)
+            : $this->range($period, 'from', 'to', $today);
         // Existing links with only from/to historically scoped both lists and totals.
         $legacyRange = ! $this->has('period') && $this->hasAny(['from', 'to']) && ! $this->hasAny(['history_period', 'history_from', 'history_to']);
         $historyPeriod = $legacyRange ? 'custom' : $this->period('history_period', 'history_from', 'history_to', '7_days');

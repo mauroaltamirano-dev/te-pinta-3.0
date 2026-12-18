@@ -5,6 +5,7 @@ namespace Tests\Feature\Management;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Identity\Enums\Role;
 use App\Modules\Identity\Models\User;
+use App\Modules\Management\Actions\CreateOperationalClose;
 use App\Modules\Management\Models\DistributionRuleVersion;
 use App\Modules\Management\Models\FinancialTransaction;
 use App\Modules\Management\Models\LedgerEntry;
@@ -42,10 +43,33 @@ final class OperationalManagementTest extends TestCase
 
     public function test_defaults_use_local_today_and_separate_summary_and_history_windows(): void
     {
+        // The summary default is now "desde el último cierre": the active close cutoff becomes the
+        // period start, while the history list keeps its own last-7-days window.
+        app(CreateOperationalClose::class)->execute(
+            CarbonImmutable::parse('2026-08-20'),
+            $this->admin->id,
+            null,
+            CarbonImmutable::parse('2026-08-25'),
+        );
+
         $this->get('/admin/management')->assertOk()->assertInertia(fn (Assert $p) => $p
             ->where('business_today', '2026-08-25')
-            ->where('filters.period', '30_days')->where('filters.from', '2026-07-27')->where('filters.to', '2026-08-25')
+            ->where('filters.period', 'since_close')->where('filters.from', '2026-08-20')->where('filters.to', '2026-08-25')
             ->where('filters.history_period', '7_days')->where('filters.history_from', '2026-08-19')->where('filters.history_to', '2026-08-25'));
+    }
+
+    public function test_an_explicit_period_ignores_the_operational_close(): void
+    {
+        app(CreateOperationalClose::class)->execute(
+            CarbonImmutable::parse('2026-08-24'),
+            $this->admin->id,
+            null,
+            CarbonImmutable::parse('2026-08-25'),
+        );
+
+        // An explicitly chosen period computes its own window and never reads the close cutoff.
+        $this->get('/admin/management?period=30_days')->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('filters.period', '30_days')->where('filters.from', '2026-07-27')->where('filters.to', '2026-08-25'));
     }
 
     #[DataProvider('periods')]
@@ -70,7 +94,7 @@ final class OperationalManagementTest extends TestCase
 
     public static function invalidPeriods(): array
     {
-        return [['period=invalid', 'period'], ['history_period=invalid', 'history_period'], ['period=custom&from=2026-08-26&to=2026-08-25', 'to'], ['history_period=custom&history_from=2026-08-26&history_to=2026-08-25', 'history_to'], ['from=not-a-date', 'from']];
+        return [['period=invalid', 'period'], ['history_period=invalid', 'history_period'], ['history_period=since_close', 'history_period'], ['period=custom&from=2026-08-26&to=2026-08-25', 'to'], ['history_period=custom&history_from=2026-08-26&history_to=2026-08-25', 'history_to'], ['from=not-a-date', 'from']];
     }
 
     public function test_custom_reporting_and_history_ranges_are_independent_and_filters_do_not_change_totals(): void

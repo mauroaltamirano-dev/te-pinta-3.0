@@ -2,14 +2,18 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { dashboardPeriodLabels } from '@/features/dashboard/presentation';
 import type { DashboardPeriod } from '@/features/dashboard/types';
 
-const periods = ['today', 'week', 'month', 'all'] as const;
+const defaultPeriods = ['today', 'week', 'month', 'all'] as const;
 
 export function PeriodSelector({
     value,
     onChange,
+    periods = defaultPeriods,
+    ariaLabel = 'Período del panel operativo',
 }: {
     value: DashboardPeriod;
     onChange: (period: DashboardPeriod) => void;
+    periods?: readonly DashboardPeriod[];
+    ariaLabel?: string;
 }) {
     return (
         <ToggleGroup
@@ -20,7 +24,7 @@ export function PeriodSelector({
                     onChange(period as DashboardPeriod);
                 }
             }}
-            aria-label="Período del panel operativo"
+            aria-label={ariaLabel}
             className="grid w-full grid-cols-2 rounded-xl border border-admin-border bg-admin-surface p-1 sm:flex sm:w-auto"
         >
             {periods.map((period) => (

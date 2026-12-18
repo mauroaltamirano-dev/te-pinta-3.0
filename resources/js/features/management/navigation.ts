@@ -16,6 +16,7 @@ const ledgerSections = [
 const pageSections = [
     { label: 'Compras', href: '/admin/management/purchases' },
     { label: 'Auditoría', href: '/admin/management/audit' },
+    { label: 'Cierre operario', href: '/admin/management/operational-close' },
 ];
 
 const sectionIds: readonly string[] = [

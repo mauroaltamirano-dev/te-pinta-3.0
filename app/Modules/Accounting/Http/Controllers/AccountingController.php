@@ -16,7 +16,7 @@ final class AccountingController
         $filters = $request->validate([
             'period' => ['nullable', Rule::enum(DashboardPeriod::class)],
         ]);
-        $period = DashboardPeriod::from($filters['period'] ?? DashboardPeriod::Month->value);
+        $period = DashboardPeriod::from($filters['period'] ?? DashboardPeriod::SinceClose->value);
 
         return Inertia::render('admin/accounting', [
             'report' => fn (): array => $report->execute($period),

@@ -49,6 +49,7 @@ export function ManagementPeriodFilter({
                     }
                     className="h-11 w-full min-w-0 rounded-lg border border-admin-border bg-admin-surface px-3 text-admin-text-primary"
                 >
+                    <option value="since_close">Desde el cierre</option>
                     <option value="today">Hoy</option>
                     <option value="7_days">Últimos 7 días</option>
                     <option value="30_days">Últimos 30 días</option>

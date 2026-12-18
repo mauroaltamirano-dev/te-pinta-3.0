@@ -9,6 +9,7 @@ export const dashboardPeriodLabels: Record<DashboardPeriod, string> = {
     week: 'Semana',
     month: 'Mes',
     all: 'Desde siempre',
+    since_close: 'Desde el cierre',
 };
 
 export function dashboardSalesLabel(period: DashboardPeriod): string {

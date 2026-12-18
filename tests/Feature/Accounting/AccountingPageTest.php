@@ -79,9 +79,9 @@ final class AccountingPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/accounting')
-                ->where('report.period', 'month')
-                ->where('report.range.start_date', '2026-08-01')
-                ->where('report.range.end_date', '2026-08-31')
+                ->where('report.period', 'since_close')
+                ->where('report.range.start_date', '2026-08-10')
+                ->where('report.range.end_date', '2026-08-10')
                 ->where('report.sales', [
                     ['product_id' => $product->id, 'name' => 'Salteña', 'units_count' => 12, 'revenue_total' => 9_000],
                 ])

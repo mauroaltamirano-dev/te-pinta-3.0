@@ -225,6 +225,7 @@ export interface ManagementMetrics {
 
 export interface ManagementFilters {
     period:
+        | 'since_close'
         | 'today'
         | '7_days'
         | '30_days'
@@ -357,4 +358,29 @@ export interface ManagementAuditData {
 
 export interface ManagementAuditPageProps {
     audit: ManagementAuditData;
+}
+
+export interface OperationalCloseOverview {
+    open_period: {
+        since_date: string | null;
+        label: string;
+        is_all_time: boolean;
+    };
+    active_close_id: number | null;
+    can_reopen: boolean;
+    closes: Array<{
+        id: number;
+        cutoff_date: string;
+        note: string | null;
+        closed_by_name: string | null;
+        closed_at: string | null;
+        is_active: boolean;
+        reopened_at: string | null;
+        reopened_by_name: string | null;
+    }>;
+}
+
+export interface OperationalClosePageProps {
+    overview: OperationalCloseOverview;
+    business_today: string;
 }

@@ -42,6 +42,14 @@ export default function Accounting({ report }: AccountingPageProps) {
                     <PeriodSelector
                         value={report.period}
                         onChange={selectPeriod}
+                        periods={[
+                            'since_close',
+                            'today',
+                            'week',
+                            'month',
+                            'all',
+                        ]}
+                        ariaLabel="Período de la contabilidad"
                     />
                 </header>
 

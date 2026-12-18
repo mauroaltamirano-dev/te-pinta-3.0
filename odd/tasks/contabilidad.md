@@ -28,11 +28,20 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
 - **S6** Clear separation of truth: ventas (order snapshots) vs caja/ingresos (Management ledger)
   are different and can legitimately differ (FINANCE.md: "Dashboard sales are order-based, not
   ledger-based"); the page must label each so they are never conflated.
-- **S7 (9c, high risk)** Cierre operario: a PERIOD CUT that keeps all history. Freeze through a
-  date and start a new accounting period with opening balances carried forward; totals "arrancan de
-  cero" from the cut, but nothing is deleted (the ledger is immutable; reuse `opening` transactions
-  and period opening/closing sums). Decided semantics: period cut that keeps history (not a wipe,
-  not an archive-and-hide).
+- **S7 (9c, high risk)** Cierre operario: a PERIOD CUT that keeps all history, redefined as a pure
+  ACCOUNTING MARKER (see L7, supersedes the earlier opening-carry-forward wording). Confirmed
+  semantics: (1) **Marker only** — the close writes NOTHING to the money ledger and never resets
+  wallet balances (balances stay cumulative = real money); it is a recorded cutoff and reports count
+  "since the last close". Do NOT create opening/ledger transactions. (2) **Reopenable** — the latest
+  close can be reopened (recorded: who/when); reopening makes the previous close the active boundary
+  again (or all-time if none remains). (3) **Accounting marker only** — it does NOT block editing
+  orders or finances before the cutoff; nothing operational is frozen; it is purely the
+  period-start for reporting. The cutoff is a BUSINESS DATE aligned with `OrderSalesBusinessDate` /
+  `effective_date`. A "desde el último cierre" period becomes the DEFAULT of both Contabilidad
+  (Accounting + `ResolveAccountingRange`) and the Management financial summary (active close cutoff,
+  or all-time when none); existing periods (today/week/month/custom) keep working and selectable and
+  ignore the close. New additive, reversible table `operational_closes`; immutable except the reopen
+  fields; no hard delete.
 
 ## Tasks
 
@@ -52,10 +61,65 @@ operational close. Read-only reporting first (9a); per-product deep reports (9b)
     `5155bb8` Accounting per-product composition + controller + route + test (S2-S4); `2d5e6e7`
     drill-down page + cross-links (9a rows + product single page).
   - S7/cierre operario NOT in this slice (T9c).
-- **T9c** S7 — operational close (period cut). High risk (financial, touches the ledger period
-  model). Design-first with explicit user approval before code. Route: 9c (after 9a/9b).
+- **T9c** S7 — operational close (period cut), redefined as a pure accounting marker (L7). High risk
+  (item 1 new table + item 3 shared reporting contract + item 6 financial). Design approved by the
+  user (L7). Route: 9c (after 9a/9b). Scope: additive reversible `operational_closes` migration;
+  model + CreateOperationalClose/ReopenLatestOperationalClose actions gated on the finance permission
+  with explicit UI confirm; a shared "since last close" default period consumed by Accounting
+  (`ResolveAccountingRange`) and the Management financial summary; a "Cierre operario" UI surface
+  (current open period, cerrar período, history, reopen latest); FINANCE.md + ARCHITECTURE.md docs.
+  NO ledger writes, NO balance reset, NO order/operation changes.
+  - Commits (`feat/operational-close`): `510974b` operational_closes table (additive, reversible) +
+    model + CreateOperationalClose/ReopenLatestOperationalClose + ResolveActiveClose + DB-immutability
+    tests (high-risk item 1 isolated in its own commit); `8ba87f0` shared "desde el último cierre"
+    default period (DashboardPeriod::SinceClose + ResolveAccountingRange + ResolveSinceCloseLedgerRange
+    + Accounting/Management defaults + period selector), with the differential that no-close == pre-slice
+    all-time (high-risk item 3, shared reporting contract). Decided cutoff semantics: cutoff_date =
+    first business date of the open period = default `from` (inclusive); sales/effective_date >= cutoff
+    count in the open period, < cutoff are closed. Gate confirmed: view = finance.view, close/reopen =
+    finance.manage; `d5e2187` Cierre operario UI surface (OperationalCloseController + StoreOperationalCloseRequest
+    + BuildOperationalCloseOverview + routes gated finance.view/finance.manage; page, confirm dialogs,
+    history, reopen; period filter "Desde el cierre" option; 6 HTTP permission/flow tests + node nav);
+    `6401d90` docs (FINANCE.md marker concept + balances not reset, DATABASE.md table, ARCHITECTURE.md seam).
+  - Verification: focused phpunit via ephemeral throwaway postgres (image tepinta-test:php84, no project
+    secret touched) — OperationalCloseTest (9), OperationalCloseRangeTest (4), OperationalCloseSurfaceTest
+    (6) green; regression tests/Feature/Accounting+Management+Dashboard green (2283 assertions, 0 fail;
+    one transient non-reproducing 500 flake on container warmup, re-ran clean and isolated pass).
+    phpstan OK, pint OK, tsc OK, eslint OK, prettier OK, vite build OK, node management-navigation 4/4.
+    The cosmetic `file_get_contents(.env)` WARN is the ephemeral container's missing local env file,
+    not a failure. Not pushed — push/PR/deploy left to the user.
 
 ## Log
+
+- **L8** Independent verification (gentle-ai-verify, read-only) found one real regression: the shared
+  period allowlist made `history_period=since_close` validate and then silently resolve to the calendar
+  month. Fixed in `c0bfe2f` by splitting the summary vs history allowlists so the movements history
+  rejects `since_close` (it is a summary-only default), pinned by an added invalid-period case. The
+  verifier's other notes were scratch-environment artifacts identical on baseline (19 missing generated
+  Wayfinder modules, 5 pre-existing import-order lint errors) and PHP 8.5 vs the container's 8.4; in the
+  project workspace tsc/eslint/prettier/build pass. The transient HTTP 500 was confirmed not attributable
+  to the new code (`ResolveSinceCloseLedgerRange` has no lock; `CreateOperationalClose`'s advisory lock is
+  transaction-scoped) and did not reproduce across repeated runs. Final: phpunit Accounting+Management+
+  Dashboard green (2286 assertions), Management re-run x2 clean, phpstan/pint/tsc/eslint/prettier/vite
+  build/node-nav green. Not pushed.
+
+- **L7** User decision (verbatim): "Cierre operario = a period CUT that keeps all history. CONFIRMED
+  decisions: 1. MARKER ONLY — the close writes NOTHING to the money ledger and never resets wallet
+  balances (balances stay cumulative = real money). It is a recorded cutoff; reports count 'since the
+  last close'. Do NOT create opening/ledger transactions. 2. REOPENABLE — the latest close can be
+  reopened (recorded: who/when). Reopening makes the previous close the active boundary again (or
+  all-time if none remains). 3. ACCOUNTING MARKER ONLY — it does NOT block editing orders or finances
+  before the cutoff. Nothing operational is frozen; it is purely the period-start for reporting." This
+  supersedes the opening-carry-forward wording in the original S7/L2: there is NO opening transaction
+  and NO balance reset. New table `operational_closes` (id, restaurant_id, cutoff business date,
+  closed_by, optional note, reopened_at/reopened_by nullable, timestamps); additive reversible
+  migration; immutable except reopen fields; no hard delete. Actions gated by the finance permission
+  (confirm the exact gate against how Management/Accounting gate before choosing), with an explicit UI
+  confirm (reversible, so not a destructive-token flow). A shared "desde el último cierre" default
+  period for Accounting (`ResolveAccountingRange`) and the Management financial summary: default `from`
+  = active close cutoff, or all-time when no active close; today/week/month/custom stay selectable and
+  ignore the close. Risk: item 1 (new table) + item 3 (shared reporting contract) + item 6 (financial).
+  HIGH; test-first, thorough.
 
 - **L6** T9b delivered read-only. New route `GET /admin/accounting/products/{product}`
   (`finance.view`, Inertia `admin/accounting/product`). `Accounting\Queries\BuildProductAccountingReport`
